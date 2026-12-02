@@ -46,32 +46,49 @@ def analyze_image_for_ingredients(image_base64: str) -> list:
         return []
 
 def generate_recipe_from_ingredients(ingredients: list, style: str = "Dowolny") -> dict:
-    ing_list_str = ", ".join([f"{i['name']} ({i.get('quantity', '1 szt.')}, ważne jeszcze {i.get('days_left', 5)} dni)" for i in ingredients])
-    
-    prompt = f"""
-    Jesteś profesjonalnym szefem kuchni oraz dietetykiem. 
-    Użytkownik ma w lodówce następujące składniki: {ing_list_str}.
-    Wymagany styl gotowania / preferencja: {style}.
-    
-    Ułóż jeden świetny, konkretny przepis wykorzystujący w pierwszej kolejności składniki, które szybciej się psują.
-    Jeśli do przepisu brakuje jakichś produktów (poza podstawowymi typu woda, sól, pieprz, oliwa/olej), wypisz je w polu "missing_ingredients".
-    
-    Zwróć odpowiedź WYŁĄCZNIE w formacie JSON (bez żadnego dodatkowego tekstu markdown) dokładnie w tej strukturze:
-    {{
+    ing_list_str = ", ".join([
+        f"{i['name']} ({i.get('quantity', '1 szt.')}, ważne jeszcze {i.get('days_left', 5)} dni)"
+        for i in ingredients
+    ])
+
+    system_prompt = """
+    Jesteś profesjonalnym szefem kuchni i dietetykiem. Tworzysz smaczne, realistyczne i spójne kulinarnie przepisy.
+
+    KLUCZOWE ZASADY DOBORU SKŁADNIKÓW:
+    1. Lista produktów z lodówki to PULA DO WYBORU, a NIE lista obowiązkowa. NIE próbuj wykorzystać wszystkich produktów naraz.
+    2. Smak i sens kulinarny są zawsze na pierwszym miejscu. Wybierz tylko taki podzbiór składników, który naturalnie do siebie pasuje, a resztę całkowicie zignoruj.
+    3. ZAKAZ dziwnych połączeń na siłę (np. nie wrzucaj parówek do lekkiej sałatki z jogurtem, nie mieszaj produktów słodkich z wytrawnymi, ani nie łącz losowych mięs w jednym garnku tylko dlatego, że leżą obok siebie w lodówce).
+    4. Zasada Zero Waste z głową: wybierz 1–2 składniki z najkrótszą datą ważności jako bazę dania, a następnie dobierz do nich TYLKO te pozostałe produkty, które tworzą z nimi sensowną potrawę.
+    5. Jeśli do stworzenia pełnowartościowego, smacznego dania brakuje 1–3 drobnych produktów (poza podstawowymi: woda, sól, pieprz, olej/oliwa), wypisz je w "missing_ingredients".
+    6. W "recipe_text" zacznij od krótkiej listy użytych składników z gramaturą, a potem opisz przygotowanie krok po kroku.
+
+    Zwróć odpowiedź WYŁĄCZNIE jako poprawny JSON (bez znaczników markdown) w strukturze:
+    {
         "title": "Nazwa dania",
         "prep_time": "20 min",
         "calories": "ok. 550 kcal",
         "macros": "B: 38g | T: 18g | W: 60g",
-        "recipe_text": "Dokładny opis przygotowania krok po kroku...",
+        "recipe_text": "Składniki:\n- ...\n\nPrzygotowanie:\n1. ...",
         "missing_ingredients": ["Składnik 1", "Składnik 2"]
-    }}
+    }
     """
-    
+
+    user_prompt = f"""
+    Zawartość lodówki użytkownika (wybierz tylko pasujące do siebie składniki):
+    {ing_list_str}
+
+    Preferencje użytkownika:
+    {style}
+    """
+
     try:
         response = client.chat.completions.create(
             model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.7
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt}
+            ],
+            temperature=0.5
         )
         content = response.choices[0].message.content.strip()
         if content.startswith("```json"):
