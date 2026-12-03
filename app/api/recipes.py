@@ -38,8 +38,12 @@ def save_recipe(recipe: schemas.SavedRecipeCreate, db: Session = Depends(get_db)
     return db_recipe
 
 @router.delete("/saved/{recipe_id}")
-def delete_saved_recipe(recipe_id: int, db: Session = Depends(get_db)):
-    db_recipe = db.query(models.SavedRecipe).filter(models.SavedRecipe.id == recipe_id).first()
+def delete_saved_recipe(recipe_id: int, device_id: str, db: Session = Depends(get_db)):
+    # Usuwamy tylko przepis należący do tego urządzenia
+    db_recipe = db.query(models.SavedRecipe).filter(
+        models.SavedRecipe.id == recipe_id,
+        models.SavedRecipe.device_id == device_id
+    ).first()
     if not db_recipe:
         raise HTTPException(status_code=404, detail="Recipe not found")
     db.delete(db_recipe)

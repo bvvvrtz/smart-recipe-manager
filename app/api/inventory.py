@@ -26,8 +26,12 @@ def add_item(item: schemas.FridgeItemCreate, db: Session = Depends(get_db)):
     return db_item
 
 @router.delete("/{item_id}")
-def delete_item(item_id: int, db: Session = Depends(get_db)):
-    db_item = db.query(models.FridgeItem).filter(models.FridgeItem.id == item_id).first()
+def delete_item(item_id: int, device_id: str, db: Session = Depends(get_db)):
+    # Usuwamy tylko produkt należący do tego urządzenia
+    db_item = db.query(models.FridgeItem).filter(
+        models.FridgeItem.id == item_id,
+        models.FridgeItem.device_id == device_id
+    ).first()
     if not db_item:
         raise HTTPException(status_code=404, detail="Item not found")
     db.delete(db_item)
@@ -60,7 +64,9 @@ async def scan_inventory_image(device_id: str = Form(...), file: UploadFile = Fi
     image_base64 = base64.b64encode(contents).decode("utf-8")
     
     detected_items = analyze_image_for_ingredients(image_base64)
-    
+    if detected_items is None:
+        raise HTTPException(status_code=502, detail="Nie udało się odczytać zdjęcia")
+
     added_names = []
     for item in detected_items:
         name = item.get("name", "Produkt")
@@ -90,12 +96,43 @@ def add_shopping_item(item: schemas.ShoppingItemCreate, db: Session = Depends(ge
     return db_item
 
 @router.put("/shopping/{item_id}")
-def toggle_shopping_item(item_id: int, db: Session = Depends(get_db)):
-    db_item = db.query(models.ShoppingItem).filter(models.ShoppingItem.id == item_id).first()
-    if db_item:
-        db_item.bought = not db_item.bought
-        db.commit()
+def toggle_shopping_item(item_id: int, device_id: str, db: Session = Depends(get_db)):
+    db_item = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.id == item_id,
+        models.ShoppingItem.device_id == device_id
+    ).first()
+    if not db_item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    db_item.bought = not db_item.bought
+    db.commit()
     return {"message": "Updated"}
+
+@router.post("/shopping/checkout")
+def checkout_shopping_list(data: schemas.ShoppingCheckoutRequest, db: Session = Depends(get_db)):
+    """Realizacja listy: wybrane produkty trafiają do lodówki i znikają z listy zakupów."""
+    days_by_id = {i.id: i.days_left for i in data.items}
+    if not days_by_id:
+        return {"message": "Nic nie wybrano", "added": []}
+
+    shopping_items = db.query(models.ShoppingItem).filter(
+        models.ShoppingItem.device_id == data.device_id,
+        models.ShoppingItem.id.in_(days_by_id.keys())
+    ).all()
+
+    added = []
+    for item in shopping_items:
+        db.add(models.FridgeItem(
+            device_id=data.device_id,
+            name=item.name,
+            quantity="1 szt.",
+            status="active",
+            days_left=days_by_id.get(item.id) or 7
+        ))
+        added.append(item.name)
+        db.delete(item)
+
+    db.commit()
+    return {"message": f"Dodano {len(added)} produktów do lodówki", "added": added}
 
 @router.delete("/shopping/clear/{device_id}")
 def clear_shopping_list(device_id: str, db: Session = Depends(get_db)):
@@ -192,8 +229,11 @@ def estimate_and_log_meal(data: schemas.MealEstimateRequest, db: Session = Depen
     return db_log
 
 @router.delete("/nutrition/logs/{log_id}")
-def delete_meal_log(log_id: int, db: Session = Depends(get_db)):
-    db_log = db.query(models.MealLog).filter(models.MealLog.id == log_id).first()
+def delete_meal_log(log_id: int, device_id: str, db: Session = Depends(get_db)):
+    db_log = db.query(models.MealLog).filter(
+        models.MealLog.id == log_id,
+        models.MealLog.device_id == device_id
+    ).first()
     if not db_log:
         raise HTTPException(status_code=404, detail="Log not found")
     db.delete(db_log)

@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -37,7 +38,15 @@ def upgrade_database():
 Base.metadata.create_all(bind=engine)
 upgrade_database()
 
-app = FastAPI(title="Smart Fridge AI Pro")
+# Publiczna strona z opisem API (/docs) jest wyłączona, żeby nie podpowiadać nikomu,
+# jak obejść aplikację. Do testów na komputerze: ustaw zmienną ENABLE_API_DOCS=1.
+_docs_enabled = os.getenv("ENABLE_API_DOCS") == "1"
+app = FastAPI(
+    title="Smart Fridge AI Pro",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 app.add_middleware(
     CORSMiddleware,

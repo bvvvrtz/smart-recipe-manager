@@ -6,18 +6,37 @@ from openai import OpenAI
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 client = OpenAI(api_key=OPENAI_API_KEY)
 
-def analyze_image_for_ingredients(image_base64: str) -> list:
-    prompt = """
-    Przeanalizuj to zdjęcie (lodówki lub paragonu ze sklepów spożywczych). 
-    Wypisz wszystkie znalezione produkty spożywcze.
-    Jeśli na zdjęciu NIE MA żadnych produktów spożywczych ani paragonu, zwróć pustą tablicę: []
-    Zwróć odpowiedź WYŁĄCZNIE w formacie JSON jako tablicę obiektów, bez żadnego dodatkowego tekstu markdown.
-    Każdy obiekt musi mieć klucze:
-    - "name": nazwa produktu po polsku (np. "Mleko 3.2%", "Pierś z kurczaka")
-    - "quantity": szacowana ilość lub waga (np. "1 szt.", "500g")
-    - "days_left": szacowany czas przydatności w dniach (liczba całkowita, np. 3, 7, 14)
+def analyze_image_for_ingredients(image_base64: str):
     """
-    
+    Rozpoznaje produkty spożywcze na zdjęciu lodówki lub paragonu.
+    Zwraca listę produktów (pustą, jeśli na zdjęciu nie ma jedzenia)
+    albo None, jeśli nie udało się odczytać zdjęcia (błąd AI / połączenia).
+    """
+    prompt = """
+    Przeanalizuj to zdjęcie: lodówki, półki z jedzeniem albo paragonu ze sklepu.
+    Wypisz produkty SPOŻYWCZE (jedzenie i napoje), które użytkownik ma lub kupił.
+
+    ZASADY:
+    1. Pomijaj wszystko, co nie jest jedzeniem ani napojem: chemię (płyny, proszki, środki czystości),
+       kosmetyki, papier toaletowy, ręczniki papierowe, torby/reklamówki, kaucje za butelki, baterie,
+       artykuły domowe, rabaty, sumy i inne linie techniczne paragonu.
+    2. Rozwijaj skróty z paragonów do pełnych polskich nazw, np. "MLK" = mleko, "JOG NAT" = jogurt naturalny,
+       "NGAZ" = niegazowana, "GAZ" = gazowana, "PLAST" = plastry, "LUZ" = na wagę, "KONS" = konserwowa,
+       "POM" = pomidorowy (gdy produkt jest warzywny/przetwór) lub pomarańczowy (gdy to sok owocowy).
+       Uważaj na przeczenia: "NGAZ"/"NIEGAZ" to NIEgazowana.
+    3. W "name" podawaj samą nazwę produktu BEZ wagi, objętości i liczby sztuk
+       (np. "Mleko 3,2%", "Pierś z kurczaka", "Ser gouda w plastrach"). Waga/objętość idzie do "quantity".
+    4. Jeśli ten sam produkt występuje kilka razy, połącz go w jedną pozycję i zsumuj ilość
+       (np. dwa razy "Mleko 2% 1L" -> name "Mleko 2%", quantity "2 L").
+    5. "days_left" to realistyczny czas przydatności PO OTWARCIU/ZAKUPIE w lodówce (liczba całkowita):
+       świeże mięso i ryby 2-3, wędliny 5-7, mleko i nabiał 5-7, jajka 14-21, warzywa i owoce 5-10,
+       produkty suche (makaron, ryż, kasze, mąka, konserwy) 60-180.
+    6. Jeśli na zdjęciu nie ma żadnych produktów spożywczych, zwróć pustą listę.
+
+    Zwróć WYŁĄCZNIE obiekt JSON w tej strukturze:
+    {"items": [{"name": "Mleko 3,2%", "quantity": "1 L", "days_left": 6}]}
+    """
+
     try:
         response = client.chat.completions.create(
             model="gpt-4o-mini",
@@ -28,22 +47,43 @@ def analyze_image_for_ingredients(image_base64: str) -> list:
                         {"type": "text", "text": prompt},
                         {
                             "type": "image_url",
-                            "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}
+                            # "high" = AI widzi zdjęcie w pełnej rozdzielczości (ważne przy drobnym druku paragonu)
+                            "image_url": {"url": f"data:image/jpeg;base64,{image_base64}", "detail": "high"}
                         }
                     ]
                 }
             ],
-            max_tokens=1000,
-            temperature=0.3
+            # Wymusza poprawny JSON – odpowiedź nie "rozsypie się" przy długiej liście
+            response_format={"type": "json_object"},
+            # Zapas na duże zakupy (ok. 100+ produktów); wcześniej 1000 ucinało listę przy ~30 pozycjach
+            max_tokens=4000,
+            temperature=0.2
         )
-        content = response.choices[0].message.content.strip()
-        if content.startswith("```json"):
-            content = content[7:-3].strip()
-        elif content.startswith("```"):
-            content = content[3:-3].strip()
-        return json.loads(content)
+        choice = response.choices[0]
+        if choice.finish_reason == "length":
+            print("[scan] Odpowiedź AI ucięta (limit długości)")
+            return None
+
+        data = json.loads(choice.message.content)
+        raw_items = data.get("items", []) if isinstance(data, dict) else data
+
+        items = []
+        for raw in raw_items:
+            if not isinstance(raw, dict) or not str(raw.get("name", "")).strip():
+                continue
+            try:
+                days = int(raw.get("days_left", 5))
+            except (TypeError, ValueError):
+                days = 5
+            items.append({
+                "name": str(raw["name"]).strip(),
+                "quantity": str(raw.get("quantity") or "1 szt.").strip(),
+                "days_left": max(1, min(days, 365)),
+            })
+        return items
     except Exception as e:
-        return []
+        print(f"[scan] Błąd analizy zdjęcia: {e}")
+        return None
 
 def generate_recipe_from_ingredients(ingredients: list, style: str = "Dowolny") -> dict:
     ing_list_str = ", ".join([

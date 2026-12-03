@@ -434,6 +434,29 @@
         </div>
     </div>
 
+    <!-- ================= REALIZACJA LISTY ZAKUPÓW ================= -->
+    <div id="checkoutOverlay" onclick="if (event.target === this) closeCheckout()" class="hidden fixed inset-0 z-[115] bg-slate-900/60 backdrop-blur-sm items-end sm:items-center justify-center">
+        <div class="dm-scope bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl p-5 pb-8 space-y-4 max-h-[85dvh] flex flex-col">
+            <div class="text-center space-y-1 shrink-0">
+                <div class="w-10 h-1.5 bg-slate-200 rounded-full mx-auto mb-3 sm:hidden"></div>
+                <h3 class="text-lg font-bold text-slate-800">Co udało się kupić?</h3>
+                <p class="text-xs text-slate-500 leading-snug">Zaznaczone produkty trafią do lodówki.<br>Niezaznaczone zostaną na liście zakupów.</p>
+            </div>
+
+            <div class="flex justify-between items-center text-xs shrink-0">
+                <span class="font-bold text-slate-400 uppercase tracking-wider">Ważne przez</span>
+                <button onclick="toggleAllCheckout()" id="checkoutToggleAll" class="font-bold theme-text active:scale-95 transition"></button>
+            </div>
+
+            <ul id="checkoutList" class="divide-y divide-slate-100 overflow-y-auto -mx-1 px-1"></ul>
+
+            <div class="flex gap-3 pt-1 shrink-0">
+                <button onclick="closeCheckout()" class="flex-1 bg-slate-100 text-slate-700 font-bold py-3 rounded-2xl text-sm active:scale-95 transition">Anuluj</button>
+                <button onclick="confirmCheckout()" id="checkoutConfirmBtn" class="flex-[2] theme-bg text-white font-bold py-3 rounded-2xl text-sm shadow-md active:scale-95 transition disabled:opacity-40 disabled:active:scale-100"></button>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= MENU USTAWIEŃ (⋯) ================= -->
     <div id="settingsBackdrop" onclick="closeSettingsMenu()" class="hidden fixed inset-0 z-[105] bg-slate-900/30 backdrop-blur-[2px]"></div>
     <div id="settingsMenu" class="dm-scope hidden fixed top-24 right-4 z-[110] w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 space-y-5">
@@ -506,7 +529,7 @@
             </div>
         </div>
 
-        <div onclick="switchTab('macro')" class="max-w-md mx-auto mt-3.5 bg-black/20 backdrop-blur-sm p-2.5 rounded-2xl cursor-pointer active:scale-[0.99] transition border border-white/20">
+        <div onclick="macroDate = null; switchTab('macro')" class="max-w-md mx-auto mt-3.5 bg-black/20 backdrop-blur-sm p-2.5 rounded-2xl cursor-pointer active:scale-[0.99] transition border border-white/20">
             <div class="flex justify-between items-center text-xs mb-1">
                 <span class="font-bold flex items-center gap-1.5 text-white">
                     <i class="fa-solid fa-fire text-amber-300"></i> Dzisiaj: <span id="miniKcal">0 / 2400</span> kcal
@@ -564,11 +587,11 @@
                 
                 <p class="text-white/80 text-[11px] uppercase font-bold tracking-wider mb-2"><i class="fa-solid fa-utensils"></i> Wybierz Styl Posiłku</p>
                 <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2" id="cuisineChips">
-                    <button onclick="selectCuisine('Dowolny / Mix z lodówki', this)" class="cuisine-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm">🎲 Dowolna</button>
-                    <button onclick="selectCuisine('Kuchnia Meksykańska (Tacos, Burrito)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🌮 Meksykańska</button>
-                    <button onclick="selectCuisine('Kuchnia Włoska (Makarony, Sosy)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍝 Włoska</button>
-                    <button onclick="selectCuisine('Tradycyjny Polski Obiad', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥔 Polska</button>
-                    <button onclick="selectCuisine('Kuchnia Azjatycka (Wok, Ryż)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥢 Azjatycka</button>
+                    <button onclick="selectCuisine('Dowolny / Mix z lodówki', this)" class="cuisine-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm">🎲 Dowolny</button>
+                    <button onclick="selectCuisine('Kuchnia Meksykańska (Tacos, Burrito)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🌮 Meksykański</button>
+                    <button onclick="selectCuisine('Kuchnia Włoska (Makarony, Sosy)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍝 Włoski</button>
+                    <button onclick="selectCuisine('Tradycyjny Polski Obiad', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥔 Polski</button>
+                    <button onclick="selectCuisine('Kuchnia Azjatycka (Wok, Ryż)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥢 Azjatycki</button>
                     <button onclick="selectCuisine('Wysokie Białko / Fit (Siłownia)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">💪 Fit / Białko</button>
                     <button onclick="selectCuisine('Comfort Food / Fast Food domowy', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍔 Comfort Food</button>
                 </div>
@@ -629,7 +652,6 @@
                         <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
                             <i class="fa-solid fa-chart-pie theme-text"></i> Dzienny Bilans
                         </h2>
-                        <p id="todayDateDisplay" class="text-xs text-slate-400"></p>
                     </div>
                     <div class="flex gap-1.5">
                         <button onclick="openOnboarding()" class="text-xs theme-badge font-bold px-2.5 py-1.5 rounded-xl flex items-center gap-1 active:scale-95 transition">
@@ -640,6 +662,26 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- Wybór dnia: ‹ data › (kliknięcie w datę otwiera kalendarz) -->
+                <div class="flex items-center gap-2">
+                    <button onclick="shiftMacroDate(-1)" title="Poprzedni dzień" class="w-10 h-11 shrink-0 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center active:scale-90 transition">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <label class="relative flex-1 min-w-0 h-11 bg-slate-50 border border-slate-100 rounded-xl flex flex-col items-center justify-center cursor-pointer overflow-hidden">
+                        <span id="macroDateLabel" class="text-sm font-bold text-slate-800 leading-tight flex items-center gap-1.5">
+                            Dzisiaj
+                        </span>
+                        <span id="macroDateSub" class="text-[11px] text-slate-400 leading-tight"></span>
+                        <input type="date" id="macroDatePicker" class="absolute inset-0 opacity-0 cursor-pointer" onchange="setMacroDate(this.value)">
+                    </label>
+                    <button id="macroNextBtn" onclick="shiftMacroDate(1)" title="Następny dzień" class="w-10 h-11 shrink-0 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center active:scale-90 transition disabled:opacity-30">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+                <button id="macroTodayBtn" onclick="setMacroDate(null)" class="hidden w-full text-xs font-bold theme-text py-1 -mt-2 active:scale-95 transition">
+                    <i class="fa-solid fa-rotate-left mr-1"></i> Wróć do dzisiaj
+                </button>
 
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
                     <div class="flex justify-between items-baseline mb-1.5">
@@ -720,11 +762,12 @@
                     </button>
                 </div>
                 <p class="text-[11px] text-slate-400">Wpisz co zjadłeś, a sztuczna inteligencja sama dobierze kalorie i makro.</p>
+                <p id="mealTargetHint" class="hidden text-[11px] font-bold theme-text"></p>
             </div>
 
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                 <h3 class="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-utensils theme-text"></i> Dzisiaj zjedzone
+                    <i class="fa-solid fa-utensils theme-text"></i> <span id="mealsHeading">Dzisiaj zjedzone</span>
                 </h3>
                 <ul id="mealLogsList" class="divide-y divide-slate-100 text-sm space-y-2"></ul>
             </div>
@@ -751,6 +794,10 @@
                 </div>
                 <ul id="shoppingList" class="divide-y divide-slate-100 text-sm"></ul>
             </div>
+
+            <button id="checkoutBtn" onclick="openCheckout()" class="hidden w-full theme-bg text-white font-bold py-3.5 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-basket-shopping"></i> Zrealizuj listę <i class="fa-solid fa-arrow-right text-xs"></i> <i class="fa-solid fa-snowflake"></i>
+            </button>
         </div>
 
         <!-- ================= ZAKŁADKA 4: ZAPISANE ================= -->
@@ -1274,31 +1321,118 @@
             return { kcal, p, f, c };
         }
 
+        // --- KALENDARZ W ZAKŁADCE MAKRO ---
+        // null = zawsze "dzisiaj" (także gdy aplikacja jest otwarta po północy)
+        let macroDate = null;
+
+        function getMacroDate() {
+            return macroDate || getTodayStr();
+        }
+
+        function parseYMD(str) {
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function toYMD(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        // Ile dni temu był dany dzień (0 = dziś, 1 = wczoraj...)
+        function daysAgo(str) {
+            return Math.round((parseYMD(getTodayStr()) - parseYMD(str)) / 86400000);
+        }
+
+        function dayName(str) {
+            const ago = daysAgo(str);
+            if (ago === 0) return 'Dzisiaj';
+            if (ago === 1) return 'Wczoraj';
+            if (ago === 2) return 'Przedwczoraj';
+            const name = parseYMD(str).toLocaleDateString('pl-PL', { weekday: 'long' });
+            return name.charAt(0).toUpperCase() + name.slice(1);
+        }
+
+        function dayDateText(str) {
+            const date = parseYMD(str);
+            const sameYear = date.getFullYear() === new Date().getFullYear();
+            return date.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', ...(sameYear ? {} : { year: 'numeric' }) });
+        }
+
+        function setMacroDate(str) {
+            const today = getTodayStr();
+            macroDate = (!str || str >= today) ? null : str;
+            loadNutritionData();
+        }
+
+        function shiftMacroDate(delta) {
+            const date = parseYMD(getMacroDate());
+            date.setDate(date.getDate() + delta);
+            setMacroDate(toYMD(date));
+        }
+
+        function renderMacroDateBar() {
+            const day = getMacroDate();
+            const isToday = day === getTodayStr();
+
+            document.getElementById('macroDateLabel').innerHTML =
+                `<i class="fa-regular fa-calendar theme-text text-xs"></i> ${dayName(day)}`;
+            document.getElementById('macroDateSub').innerText = dayDateText(day);
+
+            const picker = document.getElementById('macroDatePicker');
+            picker.value = day;
+            picker.max = getTodayStr();
+
+            document.getElementById('macroNextBtn').disabled = isToday;
+            document.getElementById('macroTodayBtn').classList.toggle('hidden', isToday);
+
+            document.getElementById('mealsHeading').innerText = isToday
+                ? 'Dzisiaj zjedzone'
+                : `Zjedzone: ${dayName(day).toLowerCase()}, ${dayDateText(day)}`;
+
+            const hint = document.getElementById('mealTargetHint');
+            hint.classList.toggle('hidden', isToday);
+            hint.innerText = `Posiłek zostanie dopisany do dnia: ${dayDateText(day)}`;
+        }
+
+        function sumLogs(logs) {
+            return logs.reduce((t, l) => ({
+                kcal: t.kcal + l.calories, p: t.p + l.protein, f: t.f + l.fat, c: t.c + l.carbs
+            }), { kcal: 0, p: 0, f: 0, c: 0 });
+        }
+
         async function loadNutritionData() {
             const today = getTodayStr();
-            document.getElementById('todayDateDisplay').innerText = `Dzisiaj (${today})`;
+            const day = getMacroDate();
+            const isToday = day === today;
+            renderMacroDateBar();
 
-            const [goalRes, logsRes] = await Promise.all([
-                fetch(`/inventory/nutrition/goal?device_id=${deviceId}`),
-                fetch(`/inventory/nutrition/logs?device_id=${deviceId}&date=${today}`)
+            const getLogs = date => fetch(`/inventory/nutrition/logs?device_id=${deviceId}&date=${date}`).then(r => r.json());
+            const [goalRes, logs, todayLogs] = await Promise.all([
+                fetch(`/inventory/nutrition/goal?device_id=${deviceId}`).then(r => r.json()),
+                getLogs(day),
+                isToday ? null : getLogs(today)
             ]);
+            currentGoals = goalRes;
 
-            currentGoals = await goalRes.json();
-            const logs = await logsRes.json();
+            // Pasek w nagłówku zawsze pokazuje DZISIAJ
+            const todayTotals = sumLogs(todayLogs || logs);
+            document.getElementById('miniKcal').innerText = `${todayTotals.kcal} / ${currentGoals.calories_goal}`;
+            document.getElementById('miniP').innerText = todayTotals.p;
+            document.getElementById('miniF').innerText = todayTotals.f;
+            document.getElementById('miniC').innerText = todayTotals.c;
+            document.getElementById('miniKcalBar').style.width =
+                `${Math.min(100, Math.round((todayTotals.kcal / currentGoals.calories_goal) * 100))}%`;
 
-            let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0;
+            // Zakładka Makro pokazuje WYBRANY dzień
+            const { kcal: totalKcal, p: totalP, f: totalF, c: totalC } = sumLogs(logs);
+            const miniPct = Math.min(100, Math.round((totalKcal / currentGoals.calories_goal) * 100));
             const listEl = document.getElementById('mealLogsList');
             listEl.innerHTML = '';
 
             if (logs.length === 0) {
-                listEl.innerHTML = '<li class="text-slate-400 text-center py-5 text-xs">Brak wpisanych posiłków na dziś.</li>';
+                listEl.innerHTML = `<li class="text-slate-400 text-center py-5 text-xs">Brak wpisanych posiłków ${isToday ? 'na dziś' : 'w tym dniu'}.</li>`;
             } else {
                 logs.forEach(item => {
-                    totalKcal += item.calories;
-                    totalP += item.protein;
-                    totalF += item.fat;
-                    totalC += item.carbs;
-
                     listEl.innerHTML += `
                         <li class="py-2.5 flex justify-between items-center">
                             <div>
@@ -1317,21 +1451,14 @@
                 });
             }
 
-            document.getElementById('miniKcal').innerText = `${totalKcal} / ${currentGoals.calories_goal}`;
-            document.getElementById('miniP').innerText = totalP;
-            document.getElementById('miniF').innerText = totalF;
-            document.getElementById('miniC').innerText = totalC;
-            const miniPct = Math.min(100, Math.round((totalKcal / currentGoals.calories_goal) * 100));
-            document.getElementById('miniKcalBar').style.width = `${miniPct}%`;
-
             document.getElementById('mainKcalEaten').innerText = totalKcal;
             document.getElementById('mainKcalEaten').className = 'font-extrabold theme-text';
             document.getElementById('mainKcalGoal').innerText = currentGoals.calories_goal;
             document.getElementById('mainKcalBar').style.width = `${miniPct}%`;
 
             const diff = currentGoals.calories_goal - totalKcal;
-            document.getElementById('kcalRemainingText').innerText = diff >= 0 
-                ? `Pozostało do celu: ${diff} kcal` 
+            document.getElementById('kcalRemainingText').innerText = diff >= 0
+                ? `${isToday ? 'Pozostało do celu' : 'Zabrakło do celu'}: ${diff} kcal`
                 : `Przekroczono cel o: ${Math.abs(diff)} kcal`;
 
             document.getElementById('pEaten').innerText = totalP;
@@ -1407,7 +1534,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         device_id: deviceId,
-                        date: getTodayStr(),
+                        date: getMacroDate(),
                         description: desc
                     })
                 });
@@ -1444,7 +1571,7 @@
         }
 
         async function deleteMealLog(id) {
-            await fetch(`/inventory/nutrition/logs/${id}`, { method: 'DELETE' });
+            await fetch(`/inventory/nutrition/logs/${id}?device_id=${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
             loadNutritionData();
             showToast("Usunięto posiłek", "info");
         }
@@ -1522,7 +1649,7 @@
         }
 
         async function deleteItem(id) {
-            await fetch(`/inventory/${id}`, { method: 'DELETE' });
+            await fetch(`/inventory/${id}?device_id=${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
             loadInventory();
         }
 
@@ -1654,7 +1781,14 @@
                     }
                 }, 300);
             } catch (err) {
-                showToast('Błąd podczas skanowania', 'error');
+                setTimeout(() => {
+                    showCustomModal({
+                        title: 'Nie udało się odczytać zdjęcia',
+                        message: 'Spróbuj jeszcze raz.\n\nWskazówki: dobre światło, cały paragon w kadrze, telefon trzymany prosto nad paragonem.',
+                        icon: 'fa-solid fa-triangle-exclamation text-amber-500',
+                        buttonText: 'Spróbuję ponownie'
+                    });
+                }, 300);
             } finally {
                 hideScanStatus();
             }
@@ -1777,7 +1911,7 @@
                 type: 'confirm',
                 icon: 'fa-solid fa-trash-can text-rose-500',
                 onConfirm: async () => {
-                    await fetch(`/recipes/saved/${id}`, { method: 'DELETE' });
+                    await fetch(`/recipes/saved/${id}?device_id=${encodeURIComponent(deviceId)}`, { method: 'DELETE' });
                     loadSavedRecipes();
                     showToast("Przepis został usunięty");
                 }
@@ -1787,8 +1921,10 @@
         async function loadShopping() {
             const res = await fetch(`/inventory/shopping?device_id=${deviceId}`);
             const items = await res.json();
+            shoppingItems = items;
             const list = document.getElementById('shoppingList');
             list.innerHTML = '';
+            document.getElementById('checkoutBtn').classList.toggle('hidden', items.length === 0);
 
             if (items.length === 0) {
                 list.innerHTML = '<li class="text-slate-400 text-center py-6 text-xs">Twoja lista zakupów jest pusta.</li>';
@@ -1806,6 +1942,99 @@
             });
         }
 
+        // --- REALIZACJA LISTY ZAKUPÓW ---
+        let shoppingItems = [];
+        let checkoutState = {}; // id -> { checked, days }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        }
+
+        function openCheckout() {
+            if (shoppingItems.length === 0) return;
+            // Jeśli coś jest już odhaczone na liście jako kupione – zaznacz tylko to. W przeciwnym razie wszystko.
+            const anyBought = shoppingItems.some(i => i.bought);
+            checkoutState = {};
+            shoppingItems.forEach(i => {
+                checkoutState[i.id] = { checked: anyBought ? i.bought : true, days: 7 };
+            });
+            renderCheckout();
+            const overlay = document.getElementById('checkoutOverlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+
+        function closeCheckout() {
+            const overlay = document.getElementById('checkoutOverlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function renderCheckout() {
+            const list = document.getElementById('checkoutList');
+            const dayOptions = [[2, '2 dni'], [4, '4 dni'], [7, '7 dni'], [14, '14+ dni']];
+
+            list.innerHTML = shoppingItems.map(item => {
+                const s = checkoutState[item.id];
+                return `
+                    <li class="py-2.5 flex items-center gap-3">
+                        <button onclick="toggleCheckoutItem(${item.id})" class="flex-1 min-w-0 flex items-center gap-3 text-left active:scale-[0.98] transition">
+                            <i class="${s.checked ? 'fa-solid fa-square-check theme-text' : 'fa-regular fa-square text-slate-300'} text-xl shrink-0"></i>
+                            <span class="truncate text-sm ${s.checked ? 'font-semibold text-slate-800' : 'text-slate-400 line-through'}">${escapeHtml(item.name)}</span>
+                        </button>
+                        <select onchange="checkoutState[${item.id}].days = parseInt(this.value)" ${s.checked ? '' : 'disabled'}
+                            class="w-[74px] shrink-0 bg-slate-100 px-1.5 py-2 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none disabled:opacity-40">
+                            ${dayOptions.map(([v, label]) => `<option value="${v}" ${s.days === v ? 'selected' : ''}>${label}</option>`).join('')}
+                        </select>
+                    </li>`;
+            }).join('');
+
+            const count = Object.values(checkoutState).filter(s => s.checked).length;
+            const allChecked = count === shoppingItems.length;
+            document.getElementById('checkoutToggleAll').innerText = allChecked ? 'Odznacz wszystko' : 'Zaznacz wszystko';
+
+            const confirmBtn = document.getElementById('checkoutConfirmBtn');
+            confirmBtn.disabled = count === 0;
+            confirmBtn.innerHTML = `<i class="fa-solid fa-snowflake mr-1"></i> Dodaj do lodówki (${count})`;
+        }
+
+        function toggleCheckoutItem(id) {
+            checkoutState[id].checked = !checkoutState[id].checked;
+            renderCheckout();
+        }
+
+        function toggleAllCheckout() {
+            const allChecked = Object.values(checkoutState).every(s => s.checked);
+            Object.values(checkoutState).forEach(s => s.checked = !allChecked);
+            renderCheckout();
+        }
+
+        async function confirmCheckout() {
+            const selected = Object.entries(checkoutState)
+                .filter(([, s]) => s.checked)
+                .map(([id, s]) => ({ id: parseInt(id), days_left: s.days }));
+            if (selected.length === 0) return;
+
+            const btn = document.getElementById('checkoutConfirmBtn');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/inventory/shopping/checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ device_id: deviceId, items: selected })
+                });
+                if (!res.ok) throw new Error('Błąd serwera');
+                const data = await res.json();
+                closeCheckout();
+                await loadShopping();
+                const left = shoppingItems.length;
+                showToast(`Dodano do lodówki: ${data.added.length}` + (left ? `\nNa liście zostało: ${left}` : '\nLista zrealizowana! 🎉'));
+            } catch (err) {
+                showToast('Nie udało się zrealizować listy', 'error');
+                btn.disabled = false;
+            }
+        }
+
         async function addShoppingItem() {
             const input = document.getElementById('shopInput');
             if (!input.value.trim()) return;
@@ -1819,7 +2048,7 @@
         }
 
         async function toggleShopping(id) {
-            await fetch(`/inventory/shopping/${id}`, { method: 'PUT' });
+            await fetch(`/inventory/shopping/${id}?device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' });
             loadShopping();
         }
 

@@ -47,6 +47,14 @@ class ShoppingItemCreate(BaseModel):
     device_id: str
     name: str
 
+class ShoppingCheckoutItem(BaseModel):
+    id: int
+    days_left: Optional[int] = 7
+
+class ShoppingCheckoutRequest(BaseModel):
+    device_id: str
+    items: List[ShoppingCheckoutItem]
+
 class ShoppingItemResponse(BaseModel):
     id: int
     device_id: str
