@@ -40,6 +40,20 @@ def clear_inventory(device_id: str, db: Session = Depends(get_db)):
     db.commit()
     return {"message": "Wszystkie produkty użytkownika zostały usunięte"}
 
+@router.delete("/reset/{device_id}")
+def reset_all_progress(device_id: str, db: Session = Depends(get_db)):
+    """Całkowity reset: lodówka, posiłki (kcal/makro), cele, lista zakupów i zapisane przepisy."""
+    for model in (
+        models.FridgeItem,
+        models.MealLog,
+        models.NutritionGoal,
+        models.ShoppingItem,
+        models.SavedRecipe,
+    ):
+        db.query(model).filter(model.device_id == device_id).delete()
+    db.commit()
+    return {"message": "Cały postęp został zresetowany"}
+
 @router.post("/scan")
 async def scan_inventory_image(device_id: str = Form(...), file: UploadFile = File(...), db: Session = Depends(get_db)):
     contents = await file.read()

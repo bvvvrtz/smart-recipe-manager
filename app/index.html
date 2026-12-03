@@ -348,6 +348,32 @@
         </div>
     </div>
 
+    <!-- ================= MENU USTAWIEŃ (⋯) ================= -->
+    <div id="settingsBackdrop" onclick="closeSettingsMenu()" class="hidden fixed inset-0 z-[105] bg-slate-900/30 backdrop-blur-[2px]"></div>
+    <div id="settingsMenu" class="hidden fixed top-24 right-4 z-[110] w-72 max-w-[calc(100vw-2rem)] bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 space-y-5">
+        <div class="flex justify-between items-center">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-gear theme-text"></i> Ustawienia
+            </h3>
+            <button onclick="closeSettingsMenu()" class="text-slate-400 hover:text-slate-600 w-8 h-8 flex items-center justify-center rounded-full active:scale-95 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Kolor motywu</p>
+            <div id="themeSwatches" class="grid grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Strefa resetu</p>
+            <button onclick="confirmResetAll()" class="w-full bg-red-50 text-red-600 font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-95 transition">
+                <i class="fa-solid fa-rotate-left"></i> Resetuj cały postęp
+            </button>
+            <p class="text-[11px] text-slate-400 mt-2 leading-snug">Usuwa lodówkę, zjedzone posiłki, cele kaloryczne, listę zakupów i zapisane przepisy.</p>
+        </div>
+    </div>
+
     <header id="appHeader" class="theme-bg text-white pt-10 pb-4 px-5 rounded-b-3xl shadow-lg sticky top-0 z-20 transition-colors duration-200">
         <div class="flex justify-between items-center max-w-md mx-auto">
             <div>
@@ -357,11 +383,6 @@
                 <p class="text-white/80 text-xs mt-0.5">Lodówka, Przepisy & Makro AI</p>
             </div>
             <div class="flex items-center gap-2">
-                <label title="Wybierz własny kolor motywu" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center cursor-pointer relative">
-                    <i class="fa-solid fa-palette text-sm"></i>
-                    <input type="color" id="themeColorPicker" class="absolute opacity-0 w-full h-full cursor-pointer left-0 top-0" oninput="applyCustomTheme(this.value)">
-                </label>
-                
                 <button onclick="window.location.reload()" title="Odśwież aplikację" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
                     <i class="fa-solid fa-rotate-right text-sm"></i>
                 </button>
@@ -370,6 +391,9 @@
                     <span>Skanuj</span>
                     <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="scanImage(event)">
                 </label>
+                <button onclick="toggleSettingsMenu()" title="Menu" class="bg-white/20 hover:bg-white/30 text-white w-9 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
+                    <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
+                </button>
             </div>
         </div>
 
@@ -895,13 +919,80 @@
             document.documentElement.style.setProperty('--app-theme', hexColor);
             document.documentElement.style.setProperty('--app-theme-light', hexColor + '1a');
             
-            const picker = document.getElementById('themeColorPicker');
-            if (picker && picker.value !== hexColor) {
-                picker.value = hexColor;
-            }
+            renderThemeSwatches();
+        }
 
-            const activeTabId = ['fridge', 'macro', 'shopping', 'saved'].find(tab => !document.getElementById(`tab-${tab}`).classList.contains('hidden')) || 'fridge';
-            switchTab(activeTabId);
+        // --- MENU USTAWIEŃ (⋯) ---
+        const THEME_PRESETS = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#0891b2'];
+
+        function renderThemeSwatches() {
+            const container = document.getElementById('themeSwatches');
+            if (!container) return;
+            const current = (localStorage.getItem('smart_fridge_custom_theme') || '#059669').toLowerCase();
+            const isCustom = !THEME_PRESETS.includes(current);
+            const check = '<i class="fa-solid fa-check text-white text-sm drop-shadow"></i>';
+            const ring = 'ring-2 ring-offset-2 ring-slate-800';
+
+            let html = THEME_PRESETS.map(color => `
+                <button onclick="applyCustomTheme('${color}')" title="${color}" style="background:${color}"
+                    class="aspect-square rounded-2xl flex items-center justify-center active:scale-90 transition ${current === color ? ring : ''}">
+                    ${current === color ? check : ''}
+                </button>`).join('');
+
+            // Własny kolor (paleta systemowa)
+            html += `
+                <label title="Własny kolor" style="background:${isCustom ? current : 'conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)'}"
+                    class="relative aspect-square rounded-2xl flex items-center justify-center cursor-pointer active:scale-90 transition overflow-hidden ${isCustom ? ring : ''}">
+                    ${isCustom ? check : '<i class="fa-solid fa-plus text-white text-sm drop-shadow"></i>'}
+                    <input type="color" value="${current}" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" onchange="applyCustomTheme(this.value)">
+                </label>`;
+
+            container.innerHTML = html;
+        }
+
+        function toggleSettingsMenu() {
+            const menu = document.getElementById('settingsMenu');
+            if (menu.classList.contains('hidden')) {
+                renderThemeSwatches();
+                menu.classList.remove('hidden');
+                document.getElementById('settingsBackdrop').classList.remove('hidden');
+            } else {
+                closeSettingsMenu();
+            }
+        }
+
+        function closeSettingsMenu() {
+            document.getElementById('settingsMenu').classList.add('hidden');
+            document.getElementById('settingsBackdrop').classList.add('hidden');
+        }
+
+        function confirmResetAll() {
+            closeSettingsMenu();
+            showCustomModal({
+                title: 'Zresetować cały postęp?',
+                message: 'Zostaną trwale usunięte:\n• produkty z lodówki\n• zjedzone posiłki (kcal i makro)\n• Twoje cele kaloryczne\n• lista zakupów\n• zapisane przepisy\n\nTej operacji nie da się cofnąć.',
+                type: 'confirm',
+                icon: 'fa-solid fa-triangle-exclamation text-rose-500',
+                onConfirm: resetAllProgress
+            });
+        }
+
+        async function resetAllProgress() {
+            try {
+                const res = await fetch(`/inventory/reset/${deviceId}`, { method: 'DELETE' });
+                if (!res.ok) throw new Error('Błąd serwera');
+
+                lastGeneratedRecipe = null;
+                document.getElementById('recipeContainer').classList.add('hidden');
+                localStorage.removeItem('smart_fridge_onboarded');
+
+                switchTab('fridge');
+                await loadNutritionData();
+                showToast('Postęp został zresetowany', 'info');
+                setTimeout(openOnboarding, 400);
+            } catch (err) {
+                showToast('Nie udało się zresetować postępu', 'error');
+            }
         }
 
         let savedTheme = localStorage.getItem('smart_fridge_custom_theme') || '#059669';
