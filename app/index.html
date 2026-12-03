@@ -10,6 +10,15 @@
     <meta name="apple-mobile-web-app-title" content="Smart Fridge">
     <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2921/2921822.png">
     
+    <!-- Natychmiastowe wczytanie koloru motywu przed wyświetleniem ekranu startowego -->
+    <script>
+        (function() {
+            const saved = localStorage.getItem('smart_fridge_custom_theme') || '#059669';
+            document.documentElement.style.setProperty('--app-theme', saved);
+            document.documentElement.style.setProperty('--app-theme-light', saved + '1a');
+        })();
+    </script>
+
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
@@ -53,6 +62,32 @@
         .theme-badge { background-color: var(--app-theme-light) !important; color: var(--app-theme) !important; }
         .theme-border { border-color: var(--app-theme) !important; }
 
+        /* Animacje ekranu startowego (Splash Screen) */
+        @keyframes splashFadeUp {
+            0% { opacity: 0; transform: translateY(18px) scale(0.95); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .splash-animate {
+            animation: splashFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes splashProgress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+        .splash-bar {
+            animation: splashProgress 1.65s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes splashGlow {
+            0%, 100% { opacity: 0.35; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.12); }
+        }
+        .splash-glow {
+            background: radial-gradient(circle, var(--app-theme) 0%, transparent 70%);
+            animation: splashGlow 2.4s ease-in-out infinite;
+        }
+
         @keyframes brainBreathe {
             0%, 100% { transform: scale(1); filter: drop-shadow(0 0 10px var(--app-theme)); }
             50% { transform: scale(1.15); filter: drop-shadow(0 0 35px var(--app-theme)); }
@@ -70,6 +105,34 @@
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 pb-28">
+
+    <!-- ================= EKRAN STARTOWY (SPLASH SCREEN) ================= -->
+    <div id="splashScreen" onclick="hideSplashScreen()" class="fixed inset-0 w-screen h-dvh z-[200] bg-[#0f172a] flex flex-col items-center justify-center px-6 text-white overflow-hidden transition-all duration-500 ease-out cursor-pointer">
+        <!-- Poświata w kolorze motywu -->
+        <div class="splash-glow absolute w-72 h-72 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="splash-animate relative z-10 flex flex-col items-center text-center">
+            <div class="w-24 h-24 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-2xl flex items-center justify-center mb-6">
+                <i class="fa-solid fa-leaf text-5xl theme-text drop-shadow-lg"></i>
+            </div>
+
+            <h1 class="text-3xl font-extrabold tracking-tight">
+                Smart Fridge <span class="theme-text">PRO</span>
+            </h1>
+            <p class="text-slate-300 text-xs font-medium tracking-wide mt-2">
+                Skanuj. Gotuj. Trzymaj makro.
+            </p>
+
+            <!-- Pasek ładowania -->
+            <div class="w-40 h-1.5 bg-white/10 rounded-full overflow-hidden mt-8">
+                <div class="splash-bar theme-bg h-full rounded-full"></div>
+            </div>
+        </div>
+
+        <p class="absolute bottom-8 text-[10px] uppercase tracking-[0.2em] text-slate-500 font-bold">
+            Powered by AI
+        </p>
+    </div>
 
     <!-- ================= KREATOR PIERWSZEGO URUCHOMIENIA (8 KROKÓW) ================= -->
     <div id="onboardingOverlay" class="hidden fixed inset-0 w-screen h-dvh z-[140] bg-slate-900/95 backdrop-blur-md flex-col justify-between px-6 py-6 text-white overflow-y-auto overflow-x-hidden box-border">
@@ -331,7 +394,6 @@
     <main class="max-w-md mx-auto px-4 mt-5">
         <!-- ================= ZAKŁADKA 1: LODÓWKA ================= -->
         <div id="tab-fridge" class="space-y-5">
-            <!-- NAPRAWIONY FORMULARZ DODAWANIA PRODUKTU (min-w-0 + shrink-0) -->
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
                 <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Dodaj produkt ręcznie</h2>
                 <div class="flex items-center gap-1.5 w-full">
@@ -590,6 +652,20 @@
     </nav>
 
     <script>
+        // --- LOGIKA EKRANU STARTOWEGO (SPLASH SCREEN) ---
+        let splashHidden = false;
+        function hideSplashScreen() {
+            if (splashHidden) return;
+            splashHidden = true;
+            const splash = document.getElementById('splashScreen');
+            if (!splash) return;
+            splash.classList.add('opacity-0', 'scale-105', 'pointer-events-none');
+            setTimeout(() => {
+                splash.classList.add('hidden');
+            }, 500);
+        }
+        setTimeout(hideSplashScreen, 1750);
+
         let deviceId = localStorage.getItem('smart_fridge_device_id');
         if (!deviceId) {
             deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
