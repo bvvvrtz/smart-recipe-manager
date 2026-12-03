@@ -128,23 +128,23 @@ def generate_recipe_from_ingredients(ingredients: list, style: str = "Dowolny") 
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt}
             ],
-            temperature=0.5
+            temperature=0.5,
+            response_format={"type": "json_object"},
         )
-        content = response.choices[0].message.content.strip()
-        if content.startswith("```json"):
-            content = content[7:-3].strip()
-        elif content.startswith("```"):
-            content = content[3:-3].strip()
-        return json.loads(content)
+        data = json.loads(response.choices[0].message.content)
+        if not isinstance(data, dict) or not data.get("title") or not data.get("recipe_text"):
+            print(f"[recipe] Niepełna odpowiedź AI: {data}")
+            return None
+        data.setdefault("prep_time", "")
+        data.setdefault("calories", "")
+        data.setdefault("macros", "")
+        if not isinstance(data.get("missing_ingredients"), list):
+            data["missing_ingredients"] = []
+        return data
     except Exception as e:
-        return {
-            "title": "Omlet domowy z warzywami",
-            "prep_time": "15 min",
-            "calories": "ok. 400 kcal",
-            "macros": "B: 25g | T: 20g | W: 25g",
-            "recipe_text": "1. Roztrzep jajka.\n2. Usmaż na patelni z dodatkiem warzyw.",
-            "missing_ingredients": []
-        }
+        # Zamiast udawanego przepisu zwracamy None – aplikacja pokaże komunikat o błędzie
+        print(f"[recipe] Błąd generowania przepisu: {e!r}")
+        return None
 
 def estimate_meal_macros(meal_description: str) -> dict:
     prompt = f"""

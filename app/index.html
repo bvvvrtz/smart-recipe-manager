@@ -417,8 +417,48 @@
             <button onclick="closeCamera()" title="Zamknij" class="w-10 h-10 rounded-full bg-black/40 backdrop-blur flex items-center justify-center active:scale-90 transition">
                 <i class="fa-solid fa-xmark text-lg"></i>
             </button>
-            <p class="text-xs font-semibold text-white/90 bg-black/40 backdrop-blur px-3 py-1.5 rounded-full">Lodówka lub paragon</p>
-            <div class="w-10"></div>
+            <p class="text-xs font-semibold text-white/90 bg-black/40 backdrop-blur px-3 py-1.5 rounded-full">Jedna półka lub paragon</p>
+            <button onclick="showCameraTips()" title="Jak dobrze zeskanować?" class="w-10 h-10 rounded-full bg-black/40 backdrop-blur flex items-center justify-center active:scale-90 transition">
+                <i class="fa-solid fa-circle-info text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Wskazówki: jak zrobić dobre zdjęcie do skanowania -->
+        <div id="cameraTips" class="hidden absolute inset-0 z-20 bg-black/70 backdrop-blur-sm flex-col items-center px-5 py-8 overflow-y-auto">
+            <div class="my-auto w-full max-w-sm bg-slate-900/95 border border-white/10 rounded-3xl p-5 space-y-4 shadow-2xl">
+                <div class="text-center">
+                    <i class="fa-solid fa-lightbulb text-3xl theme-text"></i>
+                    <h3 class="text-lg font-extrabold mt-2">Jak dobrze zeskanować?</h3>
+                    <p class="text-xs text-white/60 mt-1">AI najlepiej rozpoznaje produkty, gdy nie ma ich za dużo na jednym zdjęciu.</p>
+                </div>
+
+                <ul class="space-y-3 text-sm">
+                    <li class="flex gap-3">
+                        <span class="w-8 h-8 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-layer-group theme-text"></i></span>
+                        <span><b>Jedna półka na raz.</b> <span class="text-white/70">Do ok. 10–15 produktów na zdjęcie. Całą lodówkę zeskanuj w kilku zdjęciach.</span></span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-8 h-8 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-tag theme-text"></i></span>
+                        <span><b>Etykiety przodem.</b> <span class="text-white/70">Nie zasłaniaj produktów innymi, wyjmij te schowane z tyłu.</span></span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-8 h-8 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-receipt theme-text"></i></span>
+                        <span><b>Paragon na płasko i w całości.</b> <span class="text-white/70">Telefon prosto nad nim. Bardzo długi paragon? Zrób dwa zdjęcia: górę i dół.</span></span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-8 h-8 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-sun theme-text"></i></span>
+                        <span><b>Dobre światło.</b> <span class="text-white/70">Bez cieni i odblasków. Zdjęcie ma być ostre.</span></span>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="w-8 h-8 shrink-0 rounded-xl bg-white/10 flex items-center justify-center"><i class="fa-solid fa-list-check theme-text"></i></span>
+                        <span><b>Sprawdź wynik.</b> <span class="text-white/70">Po skanie zerknij na lodówkę i usuń ewentualne pomyłki.</span></span>
+                    </li>
+                </ul>
+
+                <button onclick="hideCameraTips()" class="w-full theme-bg text-white font-bold py-3 rounded-2xl text-sm active:scale-95 transition">
+                    Rozumiem, skanujemy!
+                </button>
+            </div>
         </div>
 
         <!-- Dół: galeria | migawka | odstęp -->
@@ -586,7 +626,7 @@
                 </h2>
                 
                 <p class="text-white/80 text-[11px] uppercase font-bold tracking-wider mb-2"><i class="fa-solid fa-utensils"></i> Wybierz Styl Posiłku</p>
-                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2" id="cuisineChips">
+                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-4" id="cuisineChips">
                     <button onclick="selectCuisine('Dowolny / Mix z lodówki', this)" class="cuisine-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm">🎲 Dowolny</button>
                     <button onclick="selectCuisine('Kuchnia Meksykańska (Tacos, Burrito)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🌮 Meksykański</button>
                     <button onclick="selectCuisine('Kuchnia Włoska (Makarony, Sosy)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍝 Włoski</button>
@@ -594,16 +634,6 @@
                     <button onclick="selectCuisine('Kuchnia Azjatycka (Wok, Ryż)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥢 Azjatycki</button>
                     <button onclick="selectCuisine('Wysokie Białko / Fit (Siłownia)', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">💪 Fit / Białko</button>
                     <button onclick="selectCuisine('Comfort Food / Fast Food domowy', this)" class="cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍔 Comfort Food</button>
-                </div>
-
-                <p class="text-white/80 text-[11px] uppercase font-bold tracking-wider mb-2 mt-2"><i class="fa-solid fa-plug"></i> Dostępny Sprzęt</p>
-                <div class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-4" id="equipmentChips">
-                    <button onclick="selectEquipment('Dowolny standardowy sprzęt', this)" class="eq-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm">🍳 Dowolny</button>
-                    <button onclick="selectEquipment('Tylko Airfryer', this)" class="eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍟 Airfryer</button>
-                    <button onclick="selectEquipment('Piekarnik', this)" class="eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🔥 Piekarnik</button>
-                    <button onclick="selectEquipment('Jednogarnkowe / Tylko Patelnia', this)" class="eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🥘 Tylko Patelnia</button>
-                    <button onclick="selectEquipment('Thermomix / Wielofunkcyjny robot', this)" class="eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">🍲 Thermomix</button>
-                    <button onclick="selectEquipment('Tylko Mikrofalówka (błyskawiczne)', this)" class="eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap">⚡ Mikrofala</button>
                 </div>
 
                 <button onclick="generateRecipe()" class="w-full bg-white text-slate-900 font-bold py-3.5 rounded-xl shadow-md active:scale-95 transition flex justify-center items-center gap-2">
@@ -853,7 +883,6 @@
         }
 
         let selectedCuisine = 'Dowolny / Mix z lodówki';
-        let selectedEquipment = 'Dowolny standardowy sprzęt';
         let lastGeneratedRecipe = null;
         let currentGoals = { calories_goal: 2400, protein_goal: 160, fat_goal: 75, carbs_goal: 270 };
 
@@ -1249,14 +1278,6 @@
                 el.className = 'cuisine-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap';
             });
             btn.className = 'cuisine-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm';
-        }
-
-        function selectEquipment(eq, btn) {
-            selectedEquipment = eq;
-            document.querySelectorAll('.eq-chip').forEach(el => {
-                el.className = 'eq-chip bg-black/20 text-white/90 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap';
-            });
-            btn.className = 'eq-chip bg-white text-slate-900 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm';
         }
 
         function showScanStatus(text) {
@@ -1680,6 +1701,9 @@
             errorBox.classList.remove('flex');
             shutter.disabled = true;
 
+            // Przy pierwszym skanowaniu pokaż wskazówki
+            if (!localStorage.getItem('smart_fridge_scan_tips_seen')) showCameraTips();
+
             try {
                 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Brak obsługi aparatu');
                 cameraStream = await navigator.mediaDevices.getUserMedia({
@@ -1709,8 +1733,24 @@
             if (video) video.srcObject = null;
         }
 
+        function showCameraTips() {
+            const tips = document.getElementById('cameraTips');
+            tips.classList.remove('hidden');
+            tips.classList.add('flex');
+        }
+
+        function hideCameraTips() {
+            const tips = document.getElementById('cameraTips');
+            tips.classList.add('hidden');
+            tips.classList.remove('flex');
+            localStorage.setItem('smart_fridge_scan_tips_seen', '1');
+        }
+
         function closeCamera() {
             stopCameraStream();
+            const tips = document.getElementById('cameraTips');
+            tips.classList.add('hidden');
+            tips.classList.remove('flex');
             const overlay = document.getElementById('cameraOverlay');
             overlay.classList.add('hidden');
             overlay.classList.remove('flex');
@@ -1796,7 +1836,7 @@
 
         async function generateRecipe() {
             showRecipeStatus(`Szef Kuchni AI miksuje przepis...`);
-            const combinedStyle = `Klimat: ${selectedCuisine} | Użyty sprzęt: ${selectedEquipment}`;
+            const combinedStyle = `Styl posiłku: ${selectedCuisine}`;
 
             try {
                 const res = await fetch('/recipes/generate', {
@@ -1804,7 +1844,25 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ device_id: deviceId, style: combinedStyle })
                 });
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
+
+                if (!res.ok) {
+                    const info = (data && typeof data.detail === 'object') ? data.detail : {};
+                    const titles = {
+                        empty_fridge: 'Lodówka jest pusta!',
+                        only_expired: 'Wszystko jest po terminie!'
+                    };
+                    showCustomModal({
+                        title: titles[info.code] || 'Nie udało się przygotować przepisu',
+                        message: info.message || 'Coś poszło nie tak. Spróbuj jeszcze raz za chwilę.',
+                        icon: info.code === 'ai_error' || !info.code
+                            ? 'fa-solid fa-triangle-exclamation text-amber-500'
+                            : 'fa-solid fa-circle-exclamation text-red-500',
+                        buttonText: info.code === 'ai_error' || !info.code ? 'Spróbuję ponownie' : 'Rozumiem'
+                    });
+                    return;
+                }
+
                 lastGeneratedRecipe = data;
 
                 document.getElementById('recipeContainer').classList.remove('hidden');

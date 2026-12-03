@@ -20,9 +20,25 @@ def create_recipe(req: schemas.RecipeGenerateRequest, db: Session = Depends(get_
         for item in active_items
         if item.days_left >= 0
     ]
+    if not active_items:
+        raise HTTPException(status_code=400, detail={
+            "code": "empty_fridge",
+            "message": "Twoja lodówka jest pusta! Dodaj produkty (np. przyciskiem Skanuj), a Szef Kuchni AI coś z nich wyczaruje."
+        })
+    if not items_data:
+        raise HTTPException(status_code=400, detail={
+            "code": "only_expired",
+            "message": "Wszystkie produkty w Twojej lodówce są po terminie! Usuń je i dodaj świeże, żeby dostać przepis."
+        })
+
     style = req.style if req.style else "Dowolny"
-    
+
     recipe_data = generate_recipe_from_ingredients(items_data, style)
+    if recipe_data is None:
+        raise HTTPException(status_code=502, detail={
+            "code": "ai_error",
+            "message": "Szef Kuchni AI się zaciął i nie udało się przygotować przepisu. Spróbuj jeszcze raz."
+        })
     return recipe_data
 
 @router.get("/saved", response_model=List[schemas.SavedRecipeResponse])
