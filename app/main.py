@@ -1,11 +1,41 @@
+from datetime import timedelta
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.database import engine, Base
+from sqlalchemy import inspect, text
+from app.database import engine, Base, SessionLocal
 from app.api import inventory, recipes
+from app import models
+
+
+def upgrade_database():
+    """Dopasowuje starszą bazę do nowej wersji aplikacji (bez kasowania danych)."""
+    inspector = inspect(engine)
+    if "fridge_items" not in inspector.get_table_names():
+        return
+
+    columns = [c["name"] for c in inspector.get_columns("fridge_items")]
+    if "expires_on" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE fridge_items ADD COLUMN expires_on VARCHAR"))
+
+    # Produkty dodane przed tą zmianą: data ważności = dziś + zapisana liczba dni
+    db = SessionLocal()
+    try:
+        today = models.today_local()
+        old_items = db.query(models.FridgeItem).filter(models.FridgeItem.expires_on.is_(None)).all()
+        for item in old_items:
+            days = item.initial_days if item.initial_days is not None else 5
+            item.expires_on = (today + timedelta(days=days)).isoformat()
+        if old_items:
+            db.commit()
+    finally:
+        db.close()
+
 
 # Automatyczne tworzenie tabel w bazie danych przy starcie
 Base.metadata.create_all(bind=engine)
+upgrade_database()
 
 app = FastAPI(title="Smart Fridge AI Pro")
 

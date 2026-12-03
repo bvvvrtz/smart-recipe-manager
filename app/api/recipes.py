@@ -14,9 +14,11 @@ def create_recipe(req: schemas.RecipeGenerateRequest, db: Session = Depends(get_
         models.FridgeItem.status == "active"
     ).order_by(models.FridgeItem.days_left.asc()).all()
     
+    # Produkty po terminie pomijamy – AI nie powinno proponować dań z przeterminowanego jedzenia
     items_data = [
         {"name": item.name, "quantity": item.quantity, "days_left": item.days_left}
         for item in active_items
+        if item.days_left >= 0
     ]
     style = req.style if req.style else "Dowolny"
     

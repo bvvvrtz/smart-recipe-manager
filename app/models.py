@@ -1,5 +1,17 @@
+from datetime import date, datetime, timedelta
 from sqlalchemy import Column, Integer, String, Text, Boolean
+from sqlalchemy.ext.hybrid import hybrid_property
 from app.database import Base
+
+
+def today_local() -> date:
+    """Dzisiejsza data w Polsce (serwer na Renderze działa w czasie UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("Europe/Warsaw")).date()
+    except Exception:
+        return date.today()
+
 
 class FridgeItem(Base):
     __tablename__ = "fridge_items"
@@ -9,7 +21,28 @@ class FridgeItem(Base):
     name = Column(String, index=True, nullable=False)
     quantity = Column(String, default="1 szt.")
     status = Column(String, default="active")
-    days_left = Column(Integer, default=5)
+    # Ile dni ważności podano przy dodaniu produktu (zostawione dla zgodności ze starą bazą)
+    initial_days = Column("days_left", Integer, default=5)
+    # Data ważności w formacie RRRR-MM-DD – na jej podstawie liczymy, ile dni zostało
+    expires_on = Column(String, index=True)
+
+    @hybrid_property
+    def days_left(self) -> int:
+        """Ile dni zostało do końca ważności – liczone od dzisiaj, więc samo maleje."""
+        if not self.expires_on:
+            return self.initial_days if self.initial_days is not None else 5
+        return (date.fromisoformat(self.expires_on) - today_local()).days
+
+    @days_left.setter
+    def days_left(self, value) -> None:
+        days = int(value) if value is not None else 5
+        self.initial_days = days
+        self.expires_on = (today_local() + timedelta(days=days)).isoformat()
+
+    @days_left.expression
+    def days_left(cls):
+        # Sortowanie po "dniach do końca" = sortowanie po dacie ważności
+        return cls.expires_on
 
 class SavedRecipe(Base):
     __tablename__ = "saved_recipes"

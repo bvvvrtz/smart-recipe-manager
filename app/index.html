@@ -16,6 +16,11 @@
             const saved = localStorage.getItem('smart_fridge_custom_theme') || '#059669';
             document.documentElement.style.setProperty('--app-theme', saved);
             document.documentElement.style.setProperty('--app-theme-light', saved + '1a');
+
+            // Tryb ciemny: 'light' | 'dark' | 'auto' (jak w telefonie)
+            const mode = localStorage.getItem('smart_fridge_color_mode') || 'auto';
+            const dark = mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', dark);
         })();
     </script>
 
@@ -102,6 +107,53 @@
             80% { transform: translateY(0) rotate(-3deg); filter: drop-shadow(0 0 15px var(--app-theme)); }
         }
         .blender-mix { animation: blenderMix 1s linear infinite; }
+
+        /* ================= TRYB CIEMNY =================
+           Działa tylko w jasnych częściach aplikacji (.dm-scope: treść, dolny pasek, menu, okienka).
+           Kolorowe miejsca (nagłówek, karta Szefa Kuchni, ekran startowy, ankieta, aparat) zostają bez zmian. */
+        html.dark { color-scheme: dark; }
+        html.dark body { background-color: #0b1220; color: #e2e8f0; }
+
+        /* Tła */
+        html.dark .dm-scope:is(.bg-white), html.dark .dm-scope :is(.bg-white):not(.theme-bg-grad *) { background-color: #1e293b; }
+        html.dark .dm-scope:is(.bg-white\/95) { background-color: rgba(30, 41, 59, 0.95); }
+        html.dark .dm-scope :is(.bg-slate-50):not(.theme-bg-grad *) { background-color: #162032; }
+        html.dark .dm-scope :is(.bg-slate-100, .bg-slate-200):not(.theme-bg-grad *) { background-color: #334155; }
+        html.dark .dm-scope :is(.bg-slate-800):not(.theme-bg-grad *) { background-color: #020617; }
+        html.dark .dm-scope :is(.hover\:bg-slate-50:hover) { background-color: #273449; }
+        html.dark .dm-scope :is(.bg-amber-50, .bg-amber-100) { background-color: rgba(245, 158, 11, 0.16); }
+        html.dark .dm-scope :is(.bg-blue-50) { background-color: rgba(59, 130, 246, 0.16); }
+        html.dark .dm-scope :is(.bg-red-50, .bg-red-100) { background-color: rgba(239, 68, 68, 0.16); }
+        html.dark .dm-scope :is(.bg-rose-50) { background-color: rgba(244, 63, 94, 0.16); }
+        html.dark .dm-scope :is(.bg-blue-50\/60) { background-color: rgba(59, 130, 246, 0.1); }
+        html.dark .dm-scope :is(.bg-amber-50\/60) { background-color: rgba(245, 158, 11, 0.1); }
+        html.dark .dm-scope :is(.bg-purple-50\/60) { background-color: rgba(168, 85, 247, 0.1); }
+        html.dark .dm-scope :is(.bg-blue-200\/60) { background-color: rgba(59, 130, 246, 0.25); }
+        html.dark .dm-scope :is(.bg-amber-200\/60) { background-color: rgba(245, 158, 11, 0.25); }
+        html.dark .dm-scope :is(.bg-purple-200\/60) { background-color: rgba(168, 85, 247, 0.25); }
+
+        /* Obramowania */
+        html.dark .dm-scope:is(.border-slate-100, .border-slate-200),
+        html.dark .dm-scope :is(.border-slate-50, .border-slate-100, .border-slate-200):not(.theme-bg-grad *) { border-color: #334155; }
+        html.dark .dm-scope :is(.divide-slate-100) > * { border-color: #334155; }
+        html.dark .dm-scope :is(.border-blue-100) { border-color: rgba(59, 130, 246, 0.25); }
+        html.dark .dm-scope :is(.border-amber-100) { border-color: rgba(245, 158, 11, 0.25); }
+        html.dark .dm-scope :is(.border-purple-100) { border-color: rgba(168, 85, 247, 0.25); }
+
+        /* Teksty */
+        html.dark .dm-scope :is(.text-slate-900, .text-slate-800):not(.theme-bg-grad *) { color: #f1f5f9; }
+        html.dark .dm-scope :is(.text-slate-700):not(.theme-bg-grad *) { color: #e2e8f0; }
+        html.dark .dm-scope :is(.text-slate-600) { color: #cbd5e1; }
+        html.dark .dm-scope :is(.text-slate-500) { color: #94a3b8; }
+        html.dark .dm-scope :is(.text-slate-300):not(:hover) { color: #64748b; }
+        html.dark .dm-scope :is(.text-amber-700, .text-amber-800, .text-amber-900) { color: #fcd34d; }
+        html.dark .dm-scope :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900) { color: #93c5fd; }
+        html.dark .dm-scope :is(.text-purple-600, .text-purple-700, .text-purple-800, .text-purple-900) { color: #d8b4fe; }
+        html.dark .dm-scope :is(.text-red-600, .text-red-700) { color: #fca5a5; }
+        html.dark .dm-scope :is(.text-rose-600) { color: #fda4af; }
+
+        /* Zaznaczony kafelek koloru w menu */
+        html.dark .dm-scope .ring-slate-800 { --tw-ring-color: #f1f5f9; --tw-ring-offset-color: #1e293b; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 pb-28">
@@ -318,7 +370,7 @@
 
     <!-- SYSTEM MODALI -->
     <div id="customModalOverlay" class="hidden fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 opacity-0 transition-opacity duration-200">
-        <div id="customModalBox" class="bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl transform scale-95 transition-transform duration-200 text-center">
+        <div id="customModalBox" class="dm-scope bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl transform scale-95 transition-transform duration-200 text-center">
             <div class="mb-4">
                 <i id="customModalIcon" class="fa-solid fa-circle-info text-5xl theme-text"></i>
             </div>
@@ -384,7 +436,7 @@
 
     <!-- ================= MENU USTAWIEŃ (⋯) ================= -->
     <div id="settingsBackdrop" onclick="closeSettingsMenu()" class="hidden fixed inset-0 z-[105] bg-slate-900/30 backdrop-blur-[2px]"></div>
-    <div id="settingsMenu" class="hidden fixed top-24 right-4 z-[110] w-72 max-w-[calc(100vw-2rem)] bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 space-y-5">
+    <div id="settingsMenu" class="dm-scope hidden fixed top-24 right-4 z-[110] w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-7rem)] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 space-y-5">
         <div class="flex justify-between items-center">
             <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
                 <i class="fa-solid fa-gear theme-text"></i> Ustawienia
@@ -395,8 +447,29 @@
         </div>
 
         <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Wygląd</p>
+            <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-2xl text-xs font-bold">
+                <button data-mode="light" onclick="setColorMode('light')" class="mode-btn py-2 rounded-xl flex flex-col items-center gap-1 transition active:scale-95">
+                    <i class="fa-solid fa-sun"></i> Jasny
+                </button>
+                <button data-mode="dark" onclick="setColorMode('dark')" class="mode-btn py-2 rounded-xl flex flex-col items-center gap-1 transition active:scale-95">
+                    <i class="fa-solid fa-moon"></i> Ciemny
+                </button>
+                <button data-mode="auto" onclick="setColorMode('auto')" class="mode-btn py-2 rounded-xl flex flex-col items-center gap-1 transition active:scale-95">
+                    <i class="fa-solid fa-mobile-screen"></i> Auto
+                </button>
+            </div>
+        </div>
+
+        <div>
             <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">Kolor motywu</p>
             <div id="themeSwatches" class="grid grid-cols-4 gap-2.5"></div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+            <button onclick="window.location.reload()" class="w-full bg-slate-100 text-slate-700 font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-95 transition">
+                <i class="fa-solid fa-rotate-right"></i> Odśwież aplikację
+            </button>
         </div>
 
         <div class="pt-4 border-t border-slate-100">
@@ -405,6 +478,12 @@
                 <i class="fa-solid fa-rotate-left"></i> Resetuj cały postęp
             </button>
             <p class="text-[11px] text-slate-400 mt-2 leading-snug">Usuwa lodówkę, zjedzone posiłki, cele kaloryczne, listę zakupów i zapisane przepisy.</p>
+        </div>
+
+        <div class="pt-4 border-t border-slate-100">
+            <button onclick="showAuthors()" class="w-full text-slate-600 font-semibold py-2 rounded-2xl text-sm flex items-center justify-center gap-2 active:scale-95 transition hover:bg-slate-50">
+                <i class="fa-solid fa-users theme-text"></i> Autorzy
+            </button>
         </div>
     </div>
 
@@ -417,9 +496,6 @@
                 <p class="text-white/80 text-xs mt-0.5">Lodówka, Przepisy & Makro AI</p>
             </div>
             <div class="flex items-center gap-2">
-                <button onclick="window.location.reload()" title="Odśwież aplikację" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
-                    <i class="fa-solid fa-rotate-right text-sm"></i>
-                </button>
                 <button onclick="openCamera()" class="bg-white theme-text px-3.5 py-2 rounded-2xl font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5">
                     <i class="fa-solid fa-camera text-base"></i>
                     <span>Skanuj</span>
@@ -448,7 +524,7 @@
         </div>
     </header>
 
-    <main class="max-w-md mx-auto px-4 mt-5">
+    <main class="dm-scope max-w-md mx-auto px-4 mt-5">
         <!-- ================= ZAKŁADKA 1: LODÓWKA ================= -->
         <div id="tab-fridge" class="space-y-5">
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
@@ -687,7 +763,7 @@
 
     </main>
 
-    <nav class="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 z-30">
+    <nav class="dm-scope fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 z-30">
         <div class="max-w-md mx-auto flex justify-around items-center text-xs font-semibold">
             <button onclick="switchTab('fridge')" id="nav-fridge" class="flex flex-col items-center gap-1 theme-text">
                 <i class="fa-solid fa-kitchen-set text-lg"></i>
@@ -916,7 +992,7 @@
             }, 200);
         }
 
-        function showCustomModal({title, message, type = 'alert', icon = 'fa-solid fa-circle-info theme-text', onConfirm = null}) {
+        function showCustomModal({title, message, type = 'alert', icon = 'fa-solid fa-circle-info theme-text', onConfirm = null, buttonText = 'Zrozumiałem'}) {
             const overlay = document.getElementById('customModalOverlay');
             const box = document.getElementById('customModalBox');
             
@@ -935,7 +1011,7 @@
                 `;
             } else {
                 btnContainer.innerHTML = `
-                    <button onclick="closeCustomModal()" class="w-full theme-bg text-white font-bold py-2.5 rounded-xl text-sm active:scale-95 transition shadow-md">Zrozumiałem</button>
+                    <button onclick="closeCustomModal()" class="w-full theme-bg text-white font-bold py-2.5 rounded-xl text-sm active:scale-95 transition shadow-md">${buttonText}</button>
                 `;
             }
 
@@ -1012,9 +1088,42 @@
             if (custom) custom.style.background = hexColor;
         }
 
+        // --- TRYB CIEMNY ---
+        const darkMediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+        function getColorMode() {
+            return localStorage.getItem('smart_fridge_color_mode') || 'auto';
+        }
+
+        function applyColorMode() {
+            const mode = getColorMode();
+            const dark = mode === 'dark' || (mode === 'auto' && darkMediaQuery.matches);
+            document.documentElement.classList.toggle('dark', dark);
+
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                const active = btn.dataset.mode === mode;
+                btn.classList.toggle('bg-white', active);
+                btn.classList.toggle('theme-text', active);
+                btn.classList.toggle('shadow-sm', active);
+                btn.classList.toggle('text-slate-500', !active);
+            });
+        }
+
+        function setColorMode(mode) {
+            localStorage.setItem('smart_fridge_color_mode', mode);
+            applyColorMode();
+        }
+
+        // W trybie Auto reaguj na przełączenie trybu w telefonie
+        darkMediaQuery.addEventListener('change', () => {
+            if (getColorMode() === 'auto') applyColorMode();
+        });
+        applyColorMode();
+
         function toggleSettingsMenu() {
             const menu = document.getElementById('settingsMenu');
             if (menu.classList.contains('hidden')) {
+                applyColorMode();
                 renderThemeSwatches();
                 menu.classList.remove('hidden');
                 document.getElementById('settingsBackdrop').classList.remove('hidden');
@@ -1026,6 +1135,16 @@
         function closeSettingsMenu() {
             document.getElementById('settingsMenu').classList.add('hidden');
             document.getElementById('settingsBackdrop').classList.add('hidden');
+        }
+
+        function showAuthors() {
+            closeSettingsMenu();
+            showCustomModal({
+                title: 'Autorzy',
+                message: 'Bartosz Zegan\nMaja Purzycka\nWiktoria Przyborowska\nHanna Markowska\nBartosz Targoński',
+                icon: 'fa-solid fa-users theme-text',
+                buttonText: 'Wróć'
+            });
         }
 
         function confirmResetAll() {
@@ -1044,14 +1163,9 @@
                 const res = await fetch(`/inventory/reset/${deviceId}`, { method: 'DELETE' });
                 if (!res.ok) throw new Error('Błąd serwera');
 
-                lastGeneratedRecipe = null;
-                document.getElementById('recipeContainer').classList.add('hidden');
+                // Start od zera: aplikacja uruchamia się ponownie (ekran startowy → ankieta)
                 localStorage.removeItem('smart_fridge_onboarded');
-
-                switchTab('fridge');
-                await loadNutritionData();
-                showToast('Postęp został zresetowany', 'info');
-                setTimeout(openOnboarding, 400);
+                window.location.reload();
             } catch (err) {
                 showToast('Nie udało się zresetować postępu', 'error');
             }
@@ -1352,12 +1466,22 @@
             clearBtn.classList.remove('hidden');
 
             items.forEach(item => {
+                const d = item.days_left;
                 let badgeClass = 'theme-badge';
-                let badgeText = `${item.days_left} dni`;
-                if (item.days_left <= 2) {
+                let badgeText = `${d} dni`;
+                if (d < 0) {
+                    badgeClass = 'bg-slate-800 text-white font-bold';
+                    badgeText = '⛔ Po terminie';
+                } else if (d === 0) {
                     badgeClass = 'bg-red-100 text-red-700 font-bold animate-pulse';
-                    badgeText = `⚠️ ${item.days_left} dni!`;
-                } else if (item.days_left <= 4) {
+                    badgeText = '⚠️ Dziś!';
+                } else if (d === 1) {
+                    badgeClass = 'bg-red-100 text-red-700 font-bold animate-pulse';
+                    badgeText = '⚠️ Jutro!';
+                } else if (d <= 2) {
+                    badgeClass = 'bg-red-100 text-red-700 font-bold animate-pulse';
+                    badgeText = `⚠️ ${d} dni!`;
+                } else if (d <= 4) {
                     badgeClass = 'bg-amber-100 text-amber-800';
                 }
 
