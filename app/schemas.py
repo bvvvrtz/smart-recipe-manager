@@ -22,6 +22,7 @@ class FridgeItemResponse(BaseModel):
 class RecipeGenerateRequest(BaseModel):
     device_id: str
     style: Optional[str] = "Dowolny"
+    avoid_titles: Optional[List[str]] = []  # ostatnio pokazane przepisy – żeby nie powtarzać
 
 class SavedRecipeCreate(BaseModel):
     device_id: str

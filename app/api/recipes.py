@@ -33,7 +33,7 @@ def create_recipe(req: schemas.RecipeGenerateRequest, db: Session = Depends(get_
 
     style = req.style if req.style else "Dowolny"
 
-    recipe_data = generate_recipe_from_ingredients(items_data, style)
+    recipe_data = generate_recipe_from_ingredients(items_data, style, req.avoid_titles)
     if recipe_data is None:
         raise HTTPException(status_code=502, detail={
             "code": "ai_error",

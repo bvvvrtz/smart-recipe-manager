@@ -1241,6 +1241,7 @@
 
                 // Start od zera: aplikacja uruchamia się ponownie (ekran startowy → ankieta)
                 localStorage.removeItem('smart_fridge_onboarded');
+                localStorage.removeItem('smart_fridge_recent_recipes');
                 window.location.reload();
             } catch (err) {
                 showToast('Nie udało się zresetować postępu', 'error');
@@ -1837,12 +1838,14 @@
         async function generateRecipe() {
             showRecipeStatus(`Szef Kuchni AI miksuje przepis...`);
             const combinedStyle = `Styl posiłku: ${selectedCuisine}`;
+            let recentTitles = [];
+            try { recentTitles = JSON.parse(localStorage.getItem('smart_fridge_recent_recipes') || '[]'); } catch (e) {}
 
             try {
                 const res = await fetch('/recipes/generate', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ device_id: deviceId, style: combinedStyle })
+                    body: JSON.stringify({ device_id: deviceId, style: combinedStyle, avoid_titles: recentTitles })
                 });
                 const data = await res.json().catch(() => ({}));
 
@@ -1864,6 +1867,9 @@
                 }
 
                 lastGeneratedRecipe = data;
+                // Zapamiętujemy ostatnie przepisy, żeby kolejne kliknięcie dało coś innego
+                localStorage.setItem('smart_fridge_recent_recipes',
+                    JSON.stringify([data.title, ...recentTitles.filter(t => t !== data.title)].slice(0, 6)));
 
                 document.getElementById('recipeContainer').classList.remove('hidden');
                 document.getElementById('recipeTitle').innerText = data.title;
