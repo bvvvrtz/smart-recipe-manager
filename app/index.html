@@ -348,6 +348,40 @@
         </div>
     </div>
 
+    <!-- ================= APARAT W APLIKACJI ================= -->
+    <div id="cameraOverlay" class="hidden fixed inset-0 w-screen h-dvh z-[155] bg-black flex-col text-white">
+        <video id="cameraVideo" autoplay playsinline muted class="absolute inset-0 w-full h-full object-cover"></video>
+        <div id="cameraFlash" class="absolute inset-0 bg-white opacity-0 pointer-events-none transition-opacity duration-150"></div>
+
+        <!-- Komunikat, gdy nie ma dostępu do aparatu -->
+        <div id="cameraError" class="hidden absolute inset-0 flex-col items-center justify-center text-center px-10 gap-3">
+            <i class="fa-solid fa-camera-slash text-5xl text-white/40"></i>
+            <p class="font-bold">Brak dostępu do aparatu</p>
+            <p class="text-xs text-white/60 leading-relaxed">Zezwól aplikacji na użycie aparatu w ustawieniach telefonu albo wybierz zdjęcie z galerii przyciskiem w lewym dolnym rogu.</p>
+        </div>
+
+        <!-- Góra: zamknij + podpowiedź -->
+        <div class="relative z-10 flex items-center justify-between px-5 pt-12 pb-4 bg-gradient-to-b from-black/60 to-transparent">
+            <button onclick="closeCamera()" title="Zamknij" class="w-10 h-10 rounded-full bg-black/40 backdrop-blur flex items-center justify-center active:scale-90 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <p class="text-xs font-semibold text-white/90 bg-black/40 backdrop-blur px-3 py-1.5 rounded-full">Lodówka lub paragon</p>
+            <div class="w-10"></div>
+        </div>
+
+        <!-- Dół: galeria | migawka | odstęp -->
+        <div class="relative z-10 mt-auto grid grid-cols-3 items-center px-8 pt-6 pb-12 bg-gradient-to-t from-black/70 to-transparent">
+            <label title="Wybierz z galerii" class="justify-self-start w-12 h-12 rounded-2xl bg-white/15 backdrop-blur border border-white/30 flex items-center justify-center cursor-pointer active:scale-90 transition">
+                <i class="fa-regular fa-images text-xl"></i>
+                <input type="file" id="galleryInput" accept="image/*" class="hidden" onchange="scanImage(event)">
+            </label>
+            <button id="shutterBtn" onclick="takePhoto()" title="Zrób zdjęcie" class="justify-self-center w-[72px] h-[72px] rounded-full border-4 border-white flex items-center justify-center active:scale-90 transition disabled:opacity-40">
+                <span class="w-[58px] h-[58px] rounded-full bg-white"></span>
+            </button>
+            <div></div>
+        </div>
+    </div>
+
     <!-- ================= MENU USTAWIEŃ (⋯) ================= -->
     <div id="settingsBackdrop" onclick="closeSettingsMenu()" class="hidden fixed inset-0 z-[105] bg-slate-900/30 backdrop-blur-[2px]"></div>
     <div id="settingsMenu" class="hidden fixed top-24 right-4 z-[110] w-72 max-w-[calc(100vw-2rem)] bg-white rounded-3xl shadow-2xl border border-slate-100 p-5 space-y-5">
@@ -386,11 +420,10 @@
                 <button onclick="window.location.reload()" title="Odśwież aplikację" class="bg-white/20 hover:bg-white/30 text-white px-3 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
                     <i class="fa-solid fa-rotate-right text-sm"></i>
                 </button>
-                <label class="bg-white theme-text px-3.5 py-2 rounded-2xl font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5 cursor-pointer">
+                <button onclick="openCamera()" class="bg-white theme-text px-3.5 py-2 rounded-2xl font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5">
                     <i class="fa-solid fa-camera text-base"></i>
                     <span>Skanuj</span>
-                    <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="scanImage(event)">
-                </label>
+                </button>
                 <button onclick="toggleSettingsMenu()" title="Menu" class="bg-white/20 hover:bg-white/30 text-white w-9 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
                     <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
                 </button>
@@ -925,29 +958,58 @@
         // --- MENU USTAWIEŃ (⋯) ---
         const THEME_PRESETS = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#0891b2'];
 
+        const SWATCH_RING = ['ring-2', 'ring-offset-2', 'ring-slate-800'];
+        const RAINBOW_BG = 'conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+
+        // Kafelki budujemy RAZ. Potem tylko aktualizujemy ich wygląd, żeby nie
+        // niszczyć pola wyboru koloru (inaczej iPhone zamyka paletę po pierwszym ruchu palcem).
+        function buildThemeSwatches(container) {
+            container.innerHTML = THEME_PRESETS.map(color => `
+                <button data-swatch="${color}" onclick="applyCustomTheme('${color}')" title="${color}" style="background:${color}"
+                    class="aspect-square rounded-2xl flex items-center justify-center active:scale-90 transition">
+                    <i class="swatch-check fa-solid fa-check text-white text-sm drop-shadow hidden"></i>
+                </button>`).join('') + `
+                <label id="customSwatch" title="Własny kolor"
+                    class="relative aspect-square rounded-2xl flex items-center justify-center cursor-pointer transition overflow-hidden">
+                    <i id="customSwatchIcon" class="fa-solid fa-plus text-white text-sm drop-shadow pointer-events-none"></i>
+                    <input type="color" id="themeColorPicker" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                        oninput="previewCustomTheme(this.value)" onchange="applyCustomTheme(this.value)">
+                </label>`;
+        }
+
         function renderThemeSwatches() {
             const container = document.getElementById('themeSwatches');
             if (!container) return;
+            if (!container.dataset.built) {
+                buildThemeSwatches(container);
+                container.dataset.built = '1';
+            }
+
             const current = (localStorage.getItem('smart_fridge_custom_theme') || '#059669').toLowerCase();
             const isCustom = !THEME_PRESETS.includes(current);
-            const check = '<i class="fa-solid fa-check text-white text-sm drop-shadow"></i>';
-            const ring = 'ring-2 ring-offset-2 ring-slate-800';
 
-            let html = THEME_PRESETS.map(color => `
-                <button onclick="applyCustomTheme('${color}')" title="${color}" style="background:${color}"
-                    class="aspect-square rounded-2xl flex items-center justify-center active:scale-90 transition ${current === color ? ring : ''}">
-                    ${current === color ? check : ''}
-                </button>`).join('');
+            container.querySelectorAll('[data-swatch]').forEach(btn => {
+                const active = btn.dataset.swatch === current;
+                SWATCH_RING.forEach(c => btn.classList.toggle(c, active));
+                btn.querySelector('.swatch-check').classList.toggle('hidden', !active);
+            });
 
-            // Własny kolor (paleta systemowa)
-            html += `
-                <label title="Własny kolor" style="background:${isCustom ? current : 'conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)'}"
-                    class="relative aspect-square rounded-2xl flex items-center justify-center cursor-pointer active:scale-90 transition overflow-hidden ${isCustom ? ring : ''}">
-                    ${isCustom ? check : '<i class="fa-solid fa-plus text-white text-sm drop-shadow"></i>'}
-                    <input type="color" value="${current}" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer" onchange="applyCustomTheme(this.value)">
-                </label>`;
+            const custom = document.getElementById('customSwatch');
+            custom.style.background = isCustom ? current : RAINBOW_BG;
+            SWATCH_RING.forEach(c => custom.classList.toggle(c, isCustom));
+            document.getElementById('customSwatchIcon').className =
+                `fa-solid ${isCustom ? 'fa-check' : 'fa-plus'} text-white text-sm drop-shadow pointer-events-none`;
 
-            container.innerHTML = html;
+            const picker = document.getElementById('themeColorPicker');
+            if (picker.value.toLowerCase() !== current) picker.value = current;
+        }
+
+        // Podgląd na żywo podczas przesuwania palcem po palecie
+        function previewCustomTheme(hexColor) {
+            document.documentElement.style.setProperty('--app-theme', hexColor);
+            document.documentElement.style.setProperty('--app-theme-light', hexColor + '1a');
+            const custom = document.getElementById('customSwatch');
+            if (custom) custom.style.background = hexColor;
         }
 
         function toggleSettingsMenu() {
@@ -1354,13 +1416,96 @@
             });
         }
 
+        // --- APARAT W APLIKACJI ---
+        let cameraStream = null;
+
+        async function openCamera() {
+            const overlay = document.getElementById('cameraOverlay');
+            const errorBox = document.getElementById('cameraError');
+            const shutter = document.getElementById('shutterBtn');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            errorBox.classList.add('hidden');
+            errorBox.classList.remove('flex');
+            shutter.disabled = true;
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Brak obsługi aparatu');
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                    audio: false
+                });
+                // Użytkownik mógł zamknąć aparat, zanim telefon dał dostęp
+                if (overlay.classList.contains('hidden')) return stopCameraStream();
+
+                const video = document.getElementById('cameraVideo');
+                video.srcObject = cameraStream;
+                await video.play().catch(() => {});
+                shutter.disabled = false;
+            } catch (err) {
+                stopCameraStream();
+                errorBox.classList.remove('hidden');
+                errorBox.classList.add('flex');
+            }
+        }
+
+        function stopCameraStream() {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(t => t.stop());
+                cameraStream = null;
+            }
+            const video = document.getElementById('cameraVideo');
+            if (video) video.srcObject = null;
+        }
+
+        function closeCamera() {
+            stopCameraStream();
+            const overlay = document.getElementById('cameraOverlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function takePhoto() {
+            const video = document.getElementById('cameraVideo');
+            if (!cameraStream || !video.videoWidth) return;
+
+            // Błysk jak w aparacie
+            const flash = document.getElementById('cameraFlash');
+            flash.classList.replace('opacity-0', 'opacity-80');
+            setTimeout(() => flash.classList.replace('opacity-80', 'opacity-0'), 120);
+
+            // Zmniejszamy zdjęcie do max 1600 px – szybciej się wysyła, a AI i tak wszystko odczyta
+            const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(video.videoWidth * scale);
+            canvas.height = Math.round(video.videoHeight * scale);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            canvas.toBlob(blob => {
+                closeCamera();
+                if (blob) uploadScan(blob);
+                else showToast('Nie udało się zrobić zdjęcia', 'error');
+            }, 'image/jpeg', 0.85);
+        }
+
+        // Wyłącz aparat, gdy aplikacja schodzi w tło
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && cameraStream) closeCamera();
+        });
+
+        // Zdjęcie wybrane z galerii
         async function scanImage(event) {
             const file = event.target.files[0];
+            event.target.value = '';
             if (!file) return;
+            closeCamera();
+            await uploadScan(file);
+        }
 
+        async function uploadScan(file) {
             showScanStatus('Analizuję piksele i szukam jedzenia...');
             const formData = new FormData();
-            formData.append('file', file);
+            formData.append('file', file, file.name || 'scan.jpg');
             formData.append('device_id', deviceId);
 
             try {
@@ -1388,7 +1533,6 @@
                 showToast('Błąd podczas skanowania', 'error');
             } finally {
                 hideScanStatus();
-                event.target.value = '';
             }
         }
 
