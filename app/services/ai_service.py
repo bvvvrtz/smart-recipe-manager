@@ -33,6 +33,13 @@ def analyze_image_for_ingredients(image_base64: str):
        Uważaj na przeczenia: "NGAZ"/"NIEGAZ" to NIEgazowana.
     3. W "name" podawaj samą nazwę produktu BEZ wagi, objętości i liczby sztuk
        (np. "Mleko 3,2%", "Pierś z kurczaka", "Ser gouda w plastrach"). Waga/objętość idzie do "quantity".
+       "quantity" ZAWSZE jako konkretna liczba + jednostka: "g", "kg", "ml", "L" albo "szt.".
+       - Produkty w opakowaniach: odczytaj wagę/objętość z etykiety lub paragonu; jeśli jej nie widać,
+         oszacuj typowy rozmiar opakowania (np. mleko 1 L, jogurt 150 g, masło 200 g, ser w plastrach 150 g,
+         sok 1 L, szpinak 150 g, pomidorki koktajlowe 250 g, jajka 10 szt.).
+       - Owoce i warzywa luzem: policz sztuki ("3 szt."); drobne (winogrona, maliny) podaj w gramach.
+       - NIGDY nie pisz "opakowanie", "butelka", "karton", "słoik", "miska", "kilka" ani jednostek
+         amerykańskich – galony, uncje i funty przelicz (1 galon = 3,8 L, 1 lb = 450 g, 1 oz = 28 g).
     4. Jeśli ten sam produkt występuje kilka razy, połącz go w jedną pozycję i zsumuj ilość
        (np. dwa razy "Mleko 2% 1L" -> name "Mleko 2%", quantity "2 L").
     5. "days_left" to realistyczny czas przydatności PO OTWARCIU/ZAKUPIE w lodówce (liczba całkowita):
