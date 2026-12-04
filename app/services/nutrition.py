@@ -164,8 +164,14 @@ def compute(ingredients: list, servings: int) -> dict:
         breakdown.append({"name": ing.get("name"), "grams": grams, "kcal": round(vals[0] * grams / 100), "source": source})
     servings = max(1, servings)
     kcal, p, f, c = (t / servings for t in total)
+    per_portion = int(round(kcal / 10) * 10)
+    whole = int(round(total[0] / 10) * 10)
+    if servings > 1:
+        calories = f"ok. {per_portion} kcal / porcja · całość {whole} kcal"
+    else:
+        calories = f"ok. {per_portion} kcal (całe danie = 1 porcja)"
     return {
-        "calories": f"ok. {int(round(kcal / 10) * 10)} kcal / porcja",
+        "calories": calories,
         "macros": f"B: {round(p)}g | T: {round(f)}g | W: {round(c)}g",
         "kcal_per_serving": round(kcal),
         "breakdown": breakdown,

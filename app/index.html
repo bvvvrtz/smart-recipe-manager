@@ -153,6 +153,7 @@
         html.dark .dm-scope :is(.text-rose-600) { color: #fda4af; }
 
         /* Zaznaczony kafelek koloru w menu */
+        html.dark .dark-ring { --tw-ring-color: #0b1220; }
         html.dark .dm-scope .ring-slate-800 { --tw-ring-color: #f1f5f9; --tw-ring-offset-color: #1e293b; }
     </style>
 </head>
@@ -559,10 +560,6 @@
                 <p class="text-white/80 text-xs mt-0.5">Lodówka, Przepisy & Makro AI</p>
             </div>
             <div class="flex items-center gap-2">
-                <button onclick="openCamera()" class="bg-white theme-text px-3.5 py-2 rounded-2xl font-bold text-xs shadow-md active:scale-95 transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-camera text-base"></i>
-                    <span>Skanuj</span>
-                </button>
                 <button onclick="toggleSettingsMenu()" title="Menu" class="bg-white/20 hover:bg-white/30 text-white w-9 py-2 rounded-2xl shadow-md active:scale-95 transition flex items-center justify-center">
                     <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
                 </button>
@@ -590,34 +587,73 @@
     <main class="dm-scope max-w-md mx-auto px-4 mt-5">
         <!-- ================= ZAKŁADKA 1: LODÓWKA ================= -->
         <div id="tab-fridge" class="space-y-5">
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Dodaj produkt ręcznie</h2>
-                <div class="flex items-center gap-1.5 w-full">
-                    <input type="text" id="itemName" placeholder="Produkt (np. Kurczak)" class="flex-1 min-w-0 bg-slate-100 px-3 py-2.5 rounded-xl text-sm focus:outline-none">
-                    <input type="text" id="itemQty" placeholder="Ilość" value="1 szt." class="w-14 shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs text-center font-semibold focus:outline-none">
-                    <select id="itemDays" class="w-[68px] shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
-                        <option value="2">2 dni</option>
-                        <option value="4">4 dni</option>
-                        <option value="7" selected>7 dni</option>
-                        <option value="14">14+ dni</option>
-                    </select>
-                    <button onclick="addItem()" class="shrink-0 theme-bg text-white w-10 h-10 rounded-xl font-bold active:scale-95 transition flex items-center justify-center shadow-sm">
-                        <i class="fa-solid fa-plus"></i>
-                    </button>
-                </div>
-            </div>
+            <!-- Lodówka: lekki zarys (zamrażalnik na górze, komora na dole, uchwyty, nóżki) -->
+            <div id="fridgeBox" class="relative">
+                <div class="bg-white border-2 border-slate-200 rounded-[28px] shadow-sm">
+                    <!-- Górne drzwiczki (zamrażalnik) -->
+                    <div class="relative pl-6 pr-4 pt-4 pb-3 border-b-2 border-slate-200">
+                        <span class="absolute left-2.5 top-1/2 -translate-y-1/2 w-1 h-7 rounded-full bg-slate-200"></span>
+                        <div class="flex justify-between items-center">
+                            <h2 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-snowflake theme-text"></i> Moja Lodówka
+                                <span id="itemCount" class="text-xs theme-badge font-bold px-2 py-0.5 rounded-full">0</span>
+                            </h2>
+                            <!-- Plus w górnej części lodówki -->
+                            <button id="fridgeAddBtn" onclick="toggleFridgeAddMenu()" title="Dodaj do lodówki"
+                                    class="theme-bg text-white w-10 h-10 rounded-full shadow-md flex items-center justify-center active:scale-90 transition">
+                                <i id="fridgeAddIcon" class="fa-solid fa-plus text-lg transition-transform duration-200"></i>
+                            </button>
+                        </div>
 
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-                <div class="flex justify-between items-center mb-3">
-                    <h2 class="text-sm font-bold text-slate-700 flex items-center gap-2">
-                        <i class="fa-solid fa-snowflake theme-text"></i> Moja Lodówka
-                        <span id="itemCount" class="text-xs theme-badge font-bold px-2 py-0.5 rounded-full">0</span>
-                    </h2>
-                    <button onclick="clearInventory()" id="clearAllBtn" class="hidden text-xs text-red-500 font-semibold flex items-center gap-1 bg-red-50 px-2.5 py-1 rounded-lg active:scale-95 transition">
-                        <i class="fa-solid fa-trash-can"></i> Wyczyść
-                    </button>
+                        <!-- Menu pod plusem -->
+                        <div id="fridgeAddMenu" class="hidden mt-3 grid grid-cols-2 gap-2">
+                            <button onclick="closeFridgeAddMenu(); openCamera()" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+                                <span class="theme-badge w-10 h-10 rounded-xl flex items-center justify-center"><i class="fa-solid fa-camera text-lg"></i></span>
+                                <span class="text-xs font-bold text-slate-800">Skanuj</span>
+                                <span class="text-[10px] text-slate-500 leading-tight text-center">Zdjęcie półki lub paragonu</span>
+                            </button>
+                            <button onclick="showManualAdd()" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
+                                <span class="theme-badge w-10 h-10 rounded-xl flex items-center justify-center"><i class="fa-solid fa-pen text-base"></i></span>
+                                <span class="text-xs font-bold text-slate-800">Dodaj ręcznie</span>
+                                <span class="text-[10px] text-slate-500 leading-tight text-center">Wpisz nazwę produktu</span>
+                            </button>
+                        </div>
+
+                        <!-- Ręczne dodawanie -->
+                        <div id="manualAddPanel" class="hidden mt-3">
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Dodaj produkt ręcznie</p>
+                            <div class="flex items-center gap-1.5 w-full">
+                                <input type="text" id="itemName" placeholder="Produkt (np. Kurczak)" onkeydown="if(event.key==='Enter') addItem()" class="flex-1 min-w-0 bg-slate-100 px-3 py-2.5 rounded-xl text-sm focus:outline-none">
+                                <input type="text" id="itemQty" placeholder="Ilość" value="1 szt." class="w-14 shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs text-center font-semibold focus:outline-none">
+                                <select id="itemDays" class="w-[68px] shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
+                                    <option value="2">2 dni</option>
+                                    <option value="4">4 dni</option>
+                                    <option value="7" selected>7 dni</option>
+                                    <option value="14">14+ dni</option>
+                                </select>
+                                <button onclick="addItem()" class="shrink-0 theme-bg text-white w-10 h-10 rounded-xl font-bold active:scale-95 transition flex items-center justify-center shadow-sm">
+                                    <i class="fa-solid fa-check"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dolne drzwi (komora z produktami) -->
+                    <div class="relative pl-6 pr-4 pt-1 pb-3">
+                        <span class="absolute left-2.5 top-6 w-1 h-12 rounded-full bg-slate-200"></span>
+                        <ul id="inventoryList" class="divide-y divide-slate-100 text-sm"></ul>
+                        <button id="fridgeExpandBtn" onclick="toggleFridgeExpanded()" class="hidden w-full mt-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold theme-text flex items-center justify-center gap-1.5 active:scale-[0.98] transition"></button>
+                        <button onclick="clearInventory()" id="clearAllBtn" class="hidden w-fit mx-auto mt-2 text-[11px] text-slate-400 hover:text-red-500 font-semibold flex items-center gap-1 px-2 py-1 active:scale-95 transition">
+                            <i class="fa-solid fa-trash-can text-[10px]"></i> Wyczyść lodówkę
+                        </button>
+                    </div>
                 </div>
-                <ul id="inventoryList" class="divide-y divide-slate-100 text-sm space-y-1"></ul>
+
+                <!-- Nóżki -->
+                <div class="flex justify-between px-10">
+                    <span class="w-7 h-2 bg-slate-200 rounded-b-lg"></span>
+                    <span class="w-7 h-2 bg-slate-200 rounded-b-lg"></span>
+                </div>
             </div>
 
             <div class="theme-bg-grad p-5 rounded-3xl text-white shadow-lg transition-colors duration-200">
@@ -1597,23 +1633,70 @@
             showToast("Usunięto posiłek", "info");
         }
 
+        // ---- Plus na lodówce: Skanuj / Dodaj ręcznie ----
+        function toggleFridgeAddMenu() {
+            const menu = document.getElementById('fridgeAddMenu');
+            const panel = document.getElementById('manualAddPanel');
+            const isOpen = !menu.classList.contains('hidden') || !panel.classList.contains('hidden');
+            if (isOpen) {
+                closeFridgeAddMenu();
+            } else {
+                menu.classList.remove('hidden');
+                document.getElementById('fridgeAddIcon').style.transform = 'rotate(45deg)';
+            }
+        }
+
+        function closeFridgeAddMenu() {
+            document.getElementById('fridgeAddMenu').classList.add('hidden');
+            document.getElementById('manualAddPanel').classList.add('hidden');
+            document.getElementById('fridgeAddIcon').style.transform = '';
+        }
+
+        function showManualAdd() {
+            document.getElementById('fridgeAddMenu').classList.add('hidden');
+            document.getElementById('manualAddPanel').classList.remove('hidden');
+            document.getElementById('itemName').focus();
+        }
+
+        // ---- Zwijanie lodówki, gdy jest dużo produktów ----
+        const FRIDGE_COLLAPSED_LIMIT = 5;
+        let fridgeExpanded = false;
+
+        function toggleFridgeExpanded() {
+            fridgeExpanded = !fridgeExpanded;
+            loadInventory();
+            if (!fridgeExpanded) document.getElementById('fridgeBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
         async function loadInventory() {
             const res = await fetch(`/inventory/?device_id=${deviceId}`);
             const items = await res.json();
             const list = document.getElementById('inventoryList');
             const clearBtn = document.getElementById('clearAllBtn');
-            
+            const expandBtn = document.getElementById('fridgeExpandBtn');
+
             document.getElementById('itemCount').innerText = items.length;
             list.innerHTML = '';
+            expandBtn.classList.add('hidden');
 
             if (items.length === 0) {
                 clearBtn.classList.add('hidden');
-                list.innerHTML = '<li class="text-slate-400 text-center py-4 text-xs">Twoja lodówka jest pusta. Zeskanuj lodówkę lub paragon!</li>';
+                list.innerHTML = '<li class="text-slate-400 text-center py-6 text-xs">Lodówka jest pusta.<br>Naciśnij <b class="theme-text">+</b> na górze, żeby dodać produkty.</li>';
                 return;
             }
             clearBtn.classList.remove('hidden');
 
-            items.forEach(item => {
+            // Powyżej 5 produktów pokazujemy tylko te, które najszybciej się psują – resztę po rozwinięciu
+            const hiddenCount = items.length - FRIDGE_COLLAPSED_LIMIT;
+            const visible = (hiddenCount > 0 && !fridgeExpanded) ? items.slice(0, FRIDGE_COLLAPSED_LIMIT) : items;
+            if (hiddenCount > 0) {
+                expandBtn.classList.remove('hidden');
+                expandBtn.innerHTML = fridgeExpanded
+                    ? '<i class="fa-solid fa-chevron-up"></i> Zwiń lodówkę'
+                    : `<i class="fa-solid fa-chevron-down"></i> Otwórz całą lodówkę (+${hiddenCount})`;
+            }
+
+            visible.forEach(item => {
                 const d = item.days_left;
                 let badgeClass = 'theme-badge';
                 let badgeText = `${d} dni`;
@@ -1637,8 +1720,8 @@
                     <li class="py-2.5 flex justify-between items-center">
                         <div class="flex items-center gap-2">
                             <span class="text-[11px] px-2 py-0.5 rounded-md ${badgeClass}">${badgeText}</span>
-                            <span class="font-medium text-slate-800">${item.name}</span>
-                            <span class="text-xs text-slate-400">${item.quantity}</span>
+                            <span class="font-medium text-slate-800">${escapeHtml(item.name)}</span>
+                            <span class="text-xs text-slate-400">${escapeHtml(item.quantity)}</span>
                         </div>
                         <button onclick="deleteItem(${item.id})" class="text-slate-300 hover:text-red-500 p-1">
                             <i class="fa-solid fa-trash-can"></i>

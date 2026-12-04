@@ -23,7 +23,7 @@ def create_recipe(req: schemas.RecipeGenerateRequest, db: Session = Depends(get_
     if not active_items:
         raise HTTPException(status_code=400, detail={
             "code": "empty_fridge",
-            "message": "Twoja lodówka jest pusta! Dodaj produkty (np. przyciskiem Skanuj), a Szef Kuchni AI coś z nich wyczaruje."
+            "message": "Twoja lodówka jest pusta! Dodaj produkty przyciskiem + na lodówce, a Szef Kuchni AI coś z nich wyczaruje."
         })
     if not items_data:
         raise HTTPException(status_code=400, detail={
