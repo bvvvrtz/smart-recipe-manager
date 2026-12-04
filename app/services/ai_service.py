@@ -491,22 +491,21 @@ def calculate_nutrition_onboarding(data: dict) -> dict:
     }}
     """
 
+    # Zwraca None, gdy AI nie odpowie albo poda bzdurę – wtedy aplikacja pokaże błąd
+    # zamiast po cichu wpisać "2400 kcal", jakby to było wyliczenie
     try:
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[{"role": "user", "content": prompt}],
-            temperature=0.2
+            temperature=0.2,
+            response_format={"type": "json_object"},
         )
-        content = response.choices[0].message.content.strip()
-        if content.startswith("```json"):
-            content = content[7:-3].strip()
-        elif content.startswith("```"):
-            content = content[3:-3].strip()
-        return json.loads(content)
+        data = json.loads(response.choices[0].message.content)
+        goal = {k: int(round(float(data[k]))) for k in ("calories_goal", "protein_goal", "fat_goal", "carbs_goal")}
     except Exception as e:
-        return {
-            "calories_goal": 2400,
-            "protein_goal": 160,
-            "fat_goal": 75,
-            "carbs_goal": 270
-        }
+        print(f"[onboarding] Błąd wyliczania celów: {e!r}")
+        return None
+    if not 1000 <= goal["calories_goal"] <= 6000 or min(goal["protein_goal"], goal["fat_goal"], goal["carbs_goal"]) <= 0:
+        print(f"[onboarding] Nierealny wynik AI: {goal}")
+        return None
+    return goal

@@ -370,7 +370,7 @@
     </div>
 
     <!-- SYSTEM MODALI -->
-    <div id="customModalOverlay" class="hidden fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 opacity-0 transition-opacity duration-200">
+    <div id="customModalOverlay" class="hidden fixed inset-0 z-[145] bg-slate-900/60 backdrop-blur-sm items-center justify-center p-4 opacity-0 transition-opacity duration-200">
         <div id="customModalBox" class="dm-scope bg-white w-full max-w-xs rounded-3xl p-6 shadow-2xl transform scale-95 transition-transform duration-200 text-center">
             <div class="mb-4">
                 <i id="customModalIcon" class="fa-solid fa-circle-info text-5xl theme-text"></i>
@@ -626,10 +626,7 @@
                                 <input type="text" id="itemName" placeholder="Produkt (np. Kurczak)" onkeydown="if(event.key==='Enter') addItem()" class="flex-1 min-w-0 bg-slate-100 px-3 py-2.5 rounded-xl text-sm focus:outline-none">
                                 <input type="text" id="itemQty" placeholder="Ilość" value="1 szt." class="w-14 shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs text-center font-semibold focus:outline-none">
                                 <select id="itemDays" class="w-[68px] shrink-0 bg-slate-100 px-1.5 py-2.5 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none">
-                                    <option value="2">2 dni</option>
-                                    <option value="4">4 dni</option>
-                                    <option value="7" selected>7 dni</option>
-                                    <option value="14">14+ dni</option>
+                                    <!-- opcje wstawia skrypt (EXPIRY_OPTIONS) -->
                                 </select>
                                 <button onclick="addItem()" class="shrink-0 theme-bg text-white w-10 h-10 rounded-xl font-bold active:scale-95 transition flex items-center justify-center shadow-sm">
                                     <i class="fa-solid fa-check"></i>
@@ -683,7 +680,7 @@
                     <button onclick="eatCurrentRecipe()" class="flex-1 theme-bg text-white py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition">
                         <i class="fa-solid fa-utensils"></i> Zjedzone! (+Makro)
                     </button>
-                    <button onclick="saveCurrentRecipe()" class="bg-rose-50 text-rose-600 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                    <button id="saveRecipeBtn" onclick="saveCurrentRecipe()" class="bg-rose-50 text-rose-600 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
                         <i class="fa-solid fa-heart"></i> Zapisz
                     </button>
                 </div>
@@ -797,21 +794,22 @@
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div>
                             <label class="font-semibold text-slate-600">Kalorie (kcal)</label>
-                            <input type="number" id="inputGoalKcal" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
+                            <input type="number" id="inputGoalKcal" oninput="onGoalKcalInput()" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
                         </div>
                         <div>
                             <label class="font-semibold text-blue-700">Białko (g)</label>
-                            <input type="number" id="inputGoalP" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
+                            <input type="number" id="inputGoalP" oninput="onGoalMacroInput()" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
                         </div>
                         <div>
                             <label class="font-semibold text-amber-700">Tłuszcze (g)</label>
-                            <input type="number" id="inputGoalF" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
+                            <input type="number" id="inputGoalF" oninput="onGoalMacroInput()" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
                         </div>
                         <div>
                             <label class="font-semibold text-purple-700">Węglowodany (g)</label>
-                            <input type="number" id="inputGoalC" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
+                            <input type="number" id="inputGoalC" oninput="onGoalMacroInput()" class="w-full bg-slate-100 px-3 py-2 rounded-xl mt-1 font-bold">
                         </div>
                     </div>
+                    <p class="text-[11px] text-slate-400">Zmień kalorie – makro przeliczy się samo. Zmień makro – przeliczą się kalorie.</p>
                     <button onclick="saveNutritionGoal()" class="w-full theme-bg text-white font-bold py-2.5 rounded-xl text-xs shadow active:scale-95 transition">
                         Zapisz nowy cel
                     </button>
@@ -916,6 +914,13 @@
             deviceId = 'dev_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
             localStorage.setItem('smart_fridge_device_id', deviceId);
         }
+
+        // Opcje daty ważności – te same przy ręcznym dodawaniu i przy przenoszeniu zakupów do lodówki
+        const EXPIRY_OPTIONS = [[1, '1 dzień'], [2, '2 dni'], [3, '3 dni'], [5, '5 dni'], [7, '7 dni'], [10, '10 dni'],
+            [14, '2 tyg.'], [21, '3 tyg.'], [30, '1 mies.'], [60, '2 mies.'], [90, '3 mies.'], [180, '6 mies.'], [365, 'rok']];
+        const expiryOptionsHtml = selected => EXPIRY_OPTIONS
+            .map(([v, label]) => `<option value="${v}" ${v === selected ? 'selected' : ''}>${label}</option>`).join('');
+        document.getElementById('itemDays').innerHTML = expiryOptionsHtml(7);
 
         let selectedCuisine = 'Dowolny / Mix z lodówki';
         let lastGeneratedRecipe = null;
@@ -1046,7 +1051,18 @@
                         ...obData
                     })
                 });
-                if (!res.ok) throw new Error('Błąd serwera');
+                if (!res.ok) {
+                    // Zostajemy na ostatnim kroku ankiety – odpowiedzi są zachowane, wystarczy kliknąć jeszcze raz
+                    let detail = {};
+                    try { detail = (await res.json()).detail || {}; } catch (e) {}
+                    showCustomModal({
+                        title: 'Nie udało się wyliczyć planu',
+                        message: detail.message || 'Spróbuj jeszcze raz za chwilę – Twoje odpowiedzi zostały zapamiętane.',
+                        icon: 'fa-solid fa-triangle-exclamation text-amber-500',
+                        buttonText: 'Spróbuję ponownie'
+                    });
+                    return;
+                }
                 const goal = await res.json();
                 localStorage.setItem('smart_fridge_onboarded', 'true');
                 closeOnboarding();
@@ -1536,8 +1552,35 @@
             document.getElementById('inputGoalC').value = currentGoals.carbs_goal;
         }
 
+        // Kalorie i makro w edytorze celu są zawsze spójne (1 g białka/węgli = 4 kcal, 1 g tłuszczu = 9 kcal)
+        let goalMacroBase = null;
+        const goalVal = id => parseInt(document.getElementById(id).value) || 0;
+
         function toggleGoalEditor() {
-            document.getElementById('goalEditor').classList.toggle('hidden');
+            const editor = document.getElementById('goalEditor');
+            editor.classList.toggle('hidden');
+            if (!editor.classList.contains('hidden')) {
+                goalMacroBase = { p: goalVal('inputGoalP'), f: goalVal('inputGoalF'), c: goalVal('inputGoalC') };
+            }
+        }
+
+        function onGoalKcalInput() {
+            // Nowe kalorie -> makro w tych samych proporcjach co dotąd
+            const kcal = goalVal('inputGoalKcal');
+            const b = goalMacroBase || { p: 160, f: 75, c: 270 };
+            const baseKcal = 4 * b.p + 9 * b.f + 4 * b.c;
+            if (kcal < 500 || !baseKcal) return;
+            const scale = kcal / baseKcal;
+            document.getElementById('inputGoalP').value = Math.round(b.p * scale);
+            document.getElementById('inputGoalF').value = Math.round(b.f * scale);
+            document.getElementById('inputGoalC').value = Math.round(b.c * scale);
+        }
+
+        function onGoalMacroInput() {
+            // Zmienione makro -> kalorie liczone z makro
+            const p = goalVal('inputGoalP'), f = goalVal('inputGoalF'), c = goalVal('inputGoalC');
+            goalMacroBase = { p, f, c };
+            document.getElementById('inputGoalKcal').value = 4 * p + 9 * f + 4 * c;
         }
 
         async function saveNutritionGoal() {
@@ -1712,7 +1755,8 @@
             visible.forEach(item => {
                 const d = item.days_left;
                 let badgeClass = 'theme-badge';
-                let badgeText = `${d} dni`;
+                // Długie terminy pokazujemy w miesiącach, np. "3 mies." zamiast "90 dni"
+                let badgeText = d >= 330 ? 'ok. rok' : d > 60 ? `${Math.round(d / 30)} mies.` : `${d} dni`;
                 if (d < 0) {
                     badgeClass = 'bg-slate-800 text-white font-bold';
                     badgeText = '⛔ Po terminie';
@@ -1968,6 +2012,7 @@
                 }
 
                 lastGeneratedRecipe = data;
+                setSaveButtonState(false);
                 // Zapamiętujemy ostatnie przepisy, żeby kolejne kliknięcie dało coś innego
                 localStorage.setItem('smart_fridge_recent_recipes',
                     JSON.stringify([data.title, ...recentTitles.filter(t => t !== data.title)].slice(0, 6)));
@@ -2006,32 +2051,64 @@
             }
         }
 
+        // Czy produkt jest już na liście zakupów (jeszcze niekupiony)? Chroni przed duplikatami.
+        async function isOnShoppingList(name) {
+            try {
+                const items = await (await fetch(`/inventory/shopping?device_id=${encodeURIComponent(deviceId)}`)).json();
+                const key = name.trim().toLowerCase();
+                return items.some(i => !i.bought && i.name.trim().toLowerCase() === key);
+            } catch (e) {
+                return false;
+            }
+        }
+
         async function quickAddShopping(name, btn) {
-            await fetch('/inventory/shopping', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ device_id: deviceId, name })
-            });
+            if (btn.dataset.added) return;  // drugie kliknięcie nic nie dubluje
+            btn.dataset.added = '1';
+            const already = await isOnShoppingList(name);
+            if (!already) {
+                await fetch('/inventory/shopping', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ device_id: deviceId, name })
+                });
+            }
             btn.className = 'theme-badge px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1';
-            btn.innerHTML = `<i class="fa-solid fa-check"></i> ${name}`;
-            showToast("Dodano do listy zakupów");
+            btn.innerHTML = `<i class="fa-solid fa-check"></i> ${escapeHtml(name)}`;
+            showToast(already ? "Ten produkt już jest na liście zakupów" : "Dodano do listy zakupów", already ? 'info' : 'success');
+        }
+
+        function setSaveButtonState(saved) {
+            const btn = document.getElementById('saveRecipeBtn');
+            btn.innerHTML = saved ? '<i class="fa-solid fa-check"></i> Zapisano' : '<i class="fa-solid fa-heart"></i> Zapisz';
+            btn.classList.toggle('opacity-60', saved);
         }
 
         async function saveCurrentRecipe() {
             if (!lastGeneratedRecipe) return;
-            await fetch('/recipes/saved', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    device_id: deviceId,
-                    title: lastGeneratedRecipe.title,
-                    prep_time: lastGeneratedRecipe.prep_time,
-                    calories: lastGeneratedRecipe.calories,
-                    macros: lastGeneratedRecipe.macros,
-                    content: lastGeneratedRecipe.recipe_text
-                })
-            });
-            showToast("Przepis zapisany w Twoich ulubionych!");
+            if (lastGeneratedRecipe._saved) return showToast("Ten przepis już jest w Zapisanych", 'info');
+            lastGeneratedRecipe._saved = true;  // od razu – szybkie podwójne kliknięcie nie zapisze dwa razy
+            setSaveButtonState(true);
+            try {
+                const res = await fetch('/recipes/saved', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        device_id: deviceId,
+                        title: lastGeneratedRecipe.title,
+                        prep_time: lastGeneratedRecipe.prep_time,
+                        calories: lastGeneratedRecipe.calories,
+                        macros: lastGeneratedRecipe.macros,
+                        content: lastGeneratedRecipe.recipe_text
+                    })
+                });
+                if (!res.ok) throw new Error('Błąd serwera');
+                showToast("Przepis zapisany w Twoich ulubionych!");
+            } catch (e) {
+                lastGeneratedRecipe._saved = false;
+                setSaveButtonState(false);
+                showToast("Nie udało się zapisać przepisu", 'error');
+            }
         }
 
         async function loadSavedRecipes() {
@@ -2137,7 +2214,6 @@
 
         function renderCheckout() {
             const list = document.getElementById('checkoutList');
-            const dayOptions = [[2, '2 dni'], [4, '4 dni'], [7, '7 dni'], [14, '14+ dni']];
 
             list.innerHTML = shoppingItems.map(item => {
                 const s = checkoutState[item.id];
@@ -2149,7 +2225,7 @@
                         </button>
                         <select onchange="checkoutState[${item.id}].days = parseInt(this.value)" ${s.checked ? '' : 'disabled'}
                             class="w-[74px] shrink-0 bg-slate-100 px-1.5 py-2 rounded-xl text-xs font-semibold text-slate-600 focus:outline-none disabled:opacity-40">
-                            ${dayOptions.map(([v, label]) => `<option value="${v}" ${s.days === v ? 'selected' : ''}>${label}</option>`).join('')}
+                            ${expiryOptionsHtml(s.days)}
                         </select>
                     </li>`;
             }).join('');
@@ -2203,6 +2279,10 @@
         async function addShoppingItem() {
             const input = document.getElementById('shopInput');
             if (!input.value.trim()) return;
+            if (await isOnShoppingList(input.value)) {
+                input.value = '';
+                return showToast("Ten produkt już jest na liście zakupów", 'info');
+            }
             await fetch('/inventory/shopping', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },

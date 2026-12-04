@@ -176,23 +176,23 @@ def set_nutrition_goal(data: schemas.NutritionGoalCreate, db: Session = Depends(
 @router.post("/nutrition/onboarding", response_model=schemas.NutritionGoalResponse)
 def complete_onboarding(data: schemas.OnboardingRequest, db: Session = Depends(get_db)):
     calculated = calculate_nutrition_onboarding(data.model_dump())
-    
+    if calculated is None:
+        raise HTTPException(status_code=502, detail={
+            "code": "ai_error",
+            "message": "Nie udało się teraz wyliczyć Twojego planu. Spróbuj jeszcze raz za chwilę – "
+                       "Twoje odpowiedzi zostały zapamiętane."
+        })
+
     goal = db.query(models.NutritionGoal).filter(models.NutritionGoal.device_id == data.device_id).first()
     if not goal:
-        goal = models.NutritionGoal(
-            device_id=data.device_id,
-            calories_goal=calculated.get("calories_goal", 2400),
-            protein_goal=calculated.get("protein_goal", 160),
-            fat_goal=calculated.get("fat_goal", 75),
-            carbs_goal=calculated.get("carbs_goal", 270)
-        )
+        goal = models.NutritionGoal(device_id=data.device_id, **calculated)
         db.add(goal)
     else:
-        goal.calories_goal = calculated.get("calories_goal", 2400)
-        goal.protein_goal = calculated.get("protein_goal", 160)
-        goal.fat_goal = calculated.get("fat_goal", 75)
-        goal.carbs_goal = calculated.get("carbs_goal", 270)
-        
+        goal.calories_goal = calculated["calories_goal"]
+        goal.protein_goal = calculated["protein_goal"]
+        goal.fat_goal = calculated["fat_goal"]
+        goal.carbs_goal = calculated["carbs_goal"]
+
     db.commit()
     db.refresh(goal)
     return goal

@@ -116,7 +116,7 @@ def unlisted_products(ingredient_names: list, steps_text: str) -> list:
                    key=len, reverse=True)
     found = []
     for w in _key_words(steps_text):
-        if w.endswith(_ADJECTIVE_ENDINGS) or w.startswith(_NOT_PRODUCTS) or w == "piecz":
+        if w.endswith(_ADJECTIVE_ENDINGS) or w.startswith(_NOT_PRODUCTS) or w in ("piec", "piecz"):
             continue  # "sos pomidorowy" – przymiotnik; "serwuj", "piecz", "sałatka" – nie produkty
         product = next((k for k in known if _same_root(w, k)), None)
         if not product or any(_same_root(product, f) for f in found) or any(_same_root(w, l) for l in listed):
