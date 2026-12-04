@@ -13,6 +13,51 @@ client = OpenAI(api_key=OPENAI_API_KEY)
 # Powrót do tańszego: wpisz tu "gpt-4o-mini".
 SCAN_MODEL = "gpt-4o"
 
+# Jednostki ilości: (jednostka bazowa, mnożnik)
+_QTY_UNITS = {
+    "g": ("g", 1), "kg": ("g", 1000),
+    "ml": ("ml", 1), "l": ("ml", 1000),
+    "szt": ("szt", 1), "szt.": ("szt", 1), "sztuka": ("szt", 1), "sztuki": ("szt", 1), "sztuk": ("szt", 1),
+}
+_QTY_PATTERN = re.compile(r"^\s*(\d+(?:[.,]\d+)?)\s*([a-ząćęłńóśźż.]+)\s*$", re.IGNORECASE)
+
+
+def _parse_qty(text: str):
+    """Np. '1,5 L' -> (1500.0, 'ml'); None, jeśli ilości nie da się odczytać."""
+    m = _QTY_PATTERN.match(text or "")
+    if not m or m.group(2).lower() not in _QTY_UNITS:
+        return None
+    base, mult = _QTY_UNITS[m.group(2).lower()]
+    return float(m.group(1).replace(",", ".")) * mult, base
+
+
+def _format_qty(amount: float, base: str) -> str:
+    def num(x):
+        return f"{round(x, 2):g}".replace(".", ",")
+    if base == "ml":
+        return f"{num(amount / 1000)} L" if amount >= 1000 else f"{num(amount)} ml"
+    if base == "g":
+        return f"{num(amount / 1000)} kg" if amount >= 1000 else f"{num(amount)} g"
+    return f"{num(amount)} szt."
+
+
+def _merge_duplicates(items: list) -> list:
+    """Łączy ten sam produkt wypisany kilka razy (np. 2× "Sok pomarańczowy 1 L" -> "2 L")."""
+    merged = []
+    for item in items:
+        key = " ".join(item["name"].lower().split())
+        qty = _parse_qty(item["quantity"])
+        twin = next((m for m in merged if m["_key"] == key), None)
+        if twin and qty and twin["_qty"] and qty[1] == twin["_qty"][1]:
+            total = twin["_qty"][0] + qty[0]
+            twin["_qty"] = (total, qty[1])
+            twin["quantity"] = _format_qty(total, qty[1])
+            twin["days_left"] = min(twin["days_left"], item["days_left"])
+            continue
+        merged.append(dict(item, _key=key, _qty=qty))
+    return [{k: v for k, v in m.items() if not k.startswith("_")} for m in merged]
+
+
 def analyze_image_for_ingredients(image_base64: str):
     """
     Rozpoznaje produkty spożywcze na zdjęciu lodówki lub paragonu.
@@ -94,7 +139,7 @@ def analyze_image_for_ingredients(image_base64: str):
                 "quantity": str(raw.get("quantity") or "1 szt.").strip(),
                 "days_left": max(1, min(days, 365)),
             })
-        return items
+        return _merge_duplicates(items)
     except Exception as e:
         print(f"[scan] Błąd analizy zdjęcia: {e}")
         return None
