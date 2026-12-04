@@ -1,8 +1,10 @@
 import os
 import json
 import random
+import re
 from datetime import datetime
 from openai import OpenAI
+from app.services import nutrition
 
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 client = OpenAI(api_key=OPENAI_API_KEY)
@@ -103,10 +105,6 @@ STYLE_GUIDES = [
      "Dania typu stir-fry z woka, smażony ryż, makaron azjatycki, curry, teriyaki, kurczak słodko-kwaśny. "
      "Smaki: sos sojowy, czosnek, imbir, chili, sezam, miód, limonka. Baza: ryż lub makaron. "
      "NIE używaj sosów śmietanowych, sera żółtego ani twarogu – to nie pasuje do kuchni azjatyckiej."),
-    ("fit", "Wysokie białko / Fit",
-     "Danie dla osoby trenującej: minimum 35 g białka na porcję, umiarkowanie tłuszczu. Chude mięso, ryby, jajka, "
-     "twaróg, jogurt naturalny, strączki + warzywa + porcja węglowodanów (ryż, kasza, ziemniaki, pełnoziarniste). "
-     "Bez tłustych sosów śmietanowych, bez smażenia w głębokim tłuszczu."),
     ("comfort", "Comfort food / domowy fast food",
      "Sycące, „grzeszne” danie typu domowy fast food: burger, zapiekanka z serem, quesadilla, hot-dog, pizza na tortilli, "
      "makaron z serem (mac & cheese), frytki/talarki z piekarnika, tosty zapiekane, nuggetsy. Ma być pysznie, nie dietetycznie."),
@@ -161,6 +159,49 @@ def _pick_style(style: str):
     return DEFAULT_STYLE
 
 
+_STEP_NUMBER = re.compile(r"^\s*\d+[.)]\s*")
+
+
+def _build_recipe(data, fridge_items):
+    """Z odpowiedzi AI składa gotowy przepis; kalorie i makro liczy kod (moduł nutrition)."""
+    if not isinstance(data, dict) or not data.get("title"):
+        print(f"[recipe] Niepełna odpowiedź AI: {data}")
+        return None
+    ings = [i for i in data.get("ingredients") or [] if isinstance(i, dict) and i.get("name")]
+    steps = [str(s).strip() for s in data.get("steps") or [] if str(s).strip()]
+    if not ings or not steps:
+        print(f"[recipe] Brak składników lub kroków: {data}")
+        return None
+    try:
+        servings = max(1, min(6, int(float(data.get("servings") or 1))))
+    except (TypeError, ValueError):
+        servings = 1
+
+    nut = nutrition.compute(ings, servings)
+
+    ing_lines = []
+    for i in ings:
+        amount = str(i.get("amount") or "").strip()
+        grams = i.get("grams")
+        if not amount:
+            amount = f"{grams} g" if grams else "do smaku"
+        ing_lines.append(f"- {i['name']}: {amount}")
+    step_lines = [f"{n}. " + _STEP_NUMBER.sub("", s) for n, s in enumerate(steps, 1)]
+    recipe_text = (f"Porcje: {servings}\n\nSkładniki:\n" + "\n".join(ing_lines)
+                   + "\n\nPrzygotowanie:\n" + "\n".join(step_lines))
+
+    return {
+        "title": str(data["title"]).strip(),
+        "servings": servings,
+        "prep_time": str(data.get("prep_time") or "").strip(),
+        "calories": nut["calories"],
+        "macros": nut["macros"],
+        "recipe_text": recipe_text,
+        "missing_ingredients": _clean_missing(data.get("missing_ingredients"), fridge_items),
+        "nutrition_breakdown": nut["breakdown"],
+    }
+
+
 def generate_recipe_from_ingredients(ingredients: list, style: str = "Dowolny", avoid_titles: list = None) -> dict:
     style_name, style_guide = _pick_style(style)
 
@@ -194,17 +235,26 @@ ZASADY (w kolejności ważności):
    Nigdy nie wpisuj tam produktów, które są w lodówce, ani soli, pieprzu, oleju, oliwy, wody. Jeśli niczego nie brakuje – pusta lista.
 6. Przepis na konkretną liczbę porcji (zwykle 1–2, student gotuje dla siebie). Gramatura składników ma pasować do porcji.
 7. "prep_time" – PRAWDZIWY łączny czas przygotowania tego dania (np. makaron 15 min, pieczenie mięsa 45 min).
-8. "calories" i "macros" – POLICZ z gramatury składników i podziel przez liczbę porcji. Podawaj wartości NA 1 PORCJĘ.
-9. "recipe_text": najpierw „Porcje: N”, potem „Składniki:” z gramaturą, potem „Przygotowanie:” krok po kroku.
+8. "ingredients" – WSZYSTKIE składniki dania, także tłuszcz do smażenia (1 łyżka oleju = 10 g, masła = 15 g)
+   i produkty spoza lodówki. Dla każdego:
+   - "name": prosta nazwa produktu (np. "Pierś z kurczaka", "Makaron spaghetti", "Olej rzepakowy"),
+   - "amount": ilość po ludzku (np. "2 szt.", "1 łyżka", "200 g"),
+   - "grams": waga w gramach w postaci, w jakiej się go odważa – makaron, ryż, kasza SUCHE, mięso SUROWE
+     (np. 1 jajko = 55 g, 1 tortilla = 60 g, 1 cebula = 100 g, 1 ząbek czosnku = 5 g; sól i pieprz = 0),
+   - "per_100g": wartości odżywcze na 100 g tego produktu w tej postaci: {"kcal", "protein", "fat", "carbs"}.
+   Kalorii dania NIE licz sam – policzy je aplikacja z tych danych. Podawaj rzetelne wartości z tabel.
+9. "steps": kolejne kroki przygotowania (bez numerów na początku).
 
 Zwróć WYŁĄCZNIE poprawny JSON w strukturze:
 {
   "title": "<nazwa dania>",
   "servings": <liczba porcji>,
   "prep_time": "<liczba> min",
-  "calories": "ok. <liczba> kcal / porcja",
-  "macros": "B: <g>g | T: <g>g | W: <g>g",
-  "recipe_text": "Porcje: <N>\\n\\nSkładniki:\\n- ...\\n\\nPrzygotowanie:\\n1. ...",
+  "ingredients": [
+    {"name": "<produkt>", "amount": "<ilość>", "grams": <liczba>,
+     "per_100g": {"kcal": <liczba>, "protein": <liczba>, "fat": <liczba>, "carbs": <liczba>}}
+  ],
+  "steps": ["<krok>", "<krok>"],
   "missing_ingredients": ["<produkt>"]
 }
 """
@@ -228,14 +278,7 @@ Produkty w lodówce użytkownika:
             response_format={"type": "json_object"},
         )
         data = json.loads(response.choices[0].message.content)
-        if not isinstance(data, dict) or not data.get("title") or not data.get("recipe_text"):
-            print(f"[recipe] Niepełna odpowiedź AI: {data}")
-            return None
-        data.setdefault("prep_time", "")
-        data.setdefault("calories", "")
-        data.setdefault("macros", "")
-        data["missing_ingredients"] = _clean_missing(data.get("missing_ingredients"), ingredients)
-        return data
+        return _build_recipe(data, ingredients)
     except Exception as e:
         # Zamiast udawanego przepisu zwracamy None – aplikacja pokaże komunikat o błędzie
         print(f"[recipe] Błąd generowania przepisu: {e!r}")
