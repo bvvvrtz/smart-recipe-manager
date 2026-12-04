@@ -508,4 +508,21 @@ def calculate_nutrition_onboarding(data: dict) -> dict:
     if not 1000 <= goal["calories_goal"] <= 6000 or min(goal["protein_goal"], goal["fat_goal"], goal["carbs_goal"]) <= 0:
         print(f"[onboarding] Nierealny wynik AI: {goal}")
         return None
-    return goal
+    return _fit_macros_to_kcal(goal)
+
+
+def _fit_macros_to_kcal(goal: dict) -> dict:
+    """AI potrafi podać makro, które daje inną sumę kalorii niż jej własny wynik (np. 1500 kcal,
+    a makro = 1650). Kalorie zostawiamy, białko też, a tłuszcz i węgle skalujemy tak,
+    żeby 4·B + 9·T + 4·W = kalorie."""
+    kcal, p, f, c = goal["calories_goal"], goal["protein_goal"], goal["fat_goal"], goal["carbs_goal"]
+    rest = kcal - 4 * p
+    if rest < 0.3 * kcal:  # białka absurdalnie dużo – skalujemy wszystko równo
+        s = kcal / (4 * p + 9 * f + 4 * c)
+        p = round(p * s)
+        rest = kcal - 4 * p
+    s = rest / (9 * f + 4 * c)
+    f = round(f * s)
+    c = round((rest - 9 * f) / 4)  # resztę z zaokrągleń dobieramy węglami
+    # Po zaokrągleniu do pełnych gramów zostaje max ±2 kcal – kalorie liczymy z makro, jak w edytorze celu
+    return {"calories_goal": 4 * p + 9 * f + 4 * c, "protein_goal": p, "fat_goal": f, "carbs_goal": c}
