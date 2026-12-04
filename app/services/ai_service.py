@@ -204,7 +204,7 @@ def _clean_missing(missing, ingredients) -> list:
         if any(_same_product(name, r) for r in result):
             continue
         result.append(name)
-    return result[:4]
+    return result[:6]
 
 
 def _pick_style(style: str):
@@ -216,6 +216,27 @@ def _pick_style(style: str):
 
 
 _STEP_NUMBER = re.compile(r"^\s*\d+[.)]\s*")
+_TORTILLA_DISHES = ("burrito", "taco", "quesadill", "fajit", "wrap", "enchilad")
+# Drobne dodatki (przyprawy, zioła, ząbek czosnku) nie trafiają na listę zakupów
+_SHOPPING_MIN_GRAMS = 10
+
+
+def _auto_missing(ings, fridge_items, ai_missing) -> list:
+    """Lista zakupów: to, co wpisało AI, plus każdy większy składnik przepisu, którego nie ma w lodówce."""
+    result = [str(m) for m in (ai_missing if isinstance(ai_missing, list) else [])]
+    for i in ings:
+        name = str(i.get("name", "")).strip()
+        words = _norm_words(name)
+        try:
+            grams = float(str(i.get("grams") or 0).replace(",", "."))
+        except ValueError:
+            grams = 0
+        if not words or words[0] in BASIC_PANTRY or grams <= _SHOPPING_MIN_GRAMS:
+            continue
+        if any(_same_product(name, f["name"]) for f in fridge_items):
+            continue
+        result.append(name)
+    return result
 
 
 def _forgotten_products(data) -> list:
@@ -223,7 +244,13 @@ def _forgotten_products(data) -> list:
         return []
     names = [str(i.get("name", "")) for i in data.get("ingredients") or [] if isinstance(i, dict)]
     steps = " ".join(str(s) for s in data.get("steps") or [])
-    return nutrition.unlisted_products(names, steps + " " + str(data.get("title", "")))
+    found = nutrition.unlisted_products(names, steps + " " + str(data.get("title", "")))
+    # "Burrito" bez tortilli to tylko nazwa – danie w tortilli musi mieć tortillę w składnikach
+    title = str(data.get("title", "")).lower()
+    if any(w in title for w in _TORTILLA_DISHES) and not any("tortil" in n.lower() for n in names):
+        if not any("tortil" in f for f in found):
+            found.append("tortilla")
+    return found
 
 
 def _build_recipe(data, fridge_items):
@@ -261,7 +288,8 @@ def _build_recipe(data, fridge_items):
         "calories": nut["calories"],
         "macros": nut["macros"],
         "recipe_text": recipe_text,
-        "missing_ingredients": _clean_missing(data.get("missing_ingredients"), fridge_items),
+        "missing_ingredients": _clean_missing(_auto_missing(ings, fridge_items, data.get("missing_ingredients")),
+                                              fridge_items),
         "nutrition_breakdown": nut["breakdown"],
     }
 
@@ -374,43 +402,69 @@ Produkty w lodówce użytkownika:
         print(f"[recipe] Błąd generowania przepisu: {e!r}")
         return None
 
-def estimate_meal_macros(meal_description: str) -> dict:
-    prompt = f"""
-    Jesteś profesjonalnym dietetykiem i systemem analizy makroskładników.
-    Przeanalizuj poniższy opis posiłku zjedzonego przez użytkownika i oszacuj jego kalorie oraz makroskładniki.
-    
-    Opis posiłku: "{meal_description}"
-    
-    Zwróć odpowiedź WYŁĄCZNIE w formacie JSON (bez żadnego dodatkowego tekstu markdown), dokładnie w takiej strukturze:
-    {{
-        "name": "Poprawiona, ładna nazwa potrawy",
-        "calories": 500,
-        "protein": 35,
-        "fat": 15,
-        "carbs": 60
-    }}
+MEAL_PROMPT = """
+Jesteś dietetykiem w aplikacji do liczenia kalorii. Użytkownik wpisał, co zjadł lub wypił.
+Rozpisz to na składniki z gramaturą – kalorie policzy aplikacja.
+
+ZASADY:
+1. Jeśli wpis NIE jest jedzeniem ani napojem (np. aktywność fizyczna "bieganie 5 km", przypadkowe znaki "asdfgh",
+   pytanie, zdanie bez związku z jedzeniem) – zwróć {"is_food": false}.
+2. Jeśli użytkownik podał ilość lub wagę – trzymaj się jej dokładnie. "Waga przed ugotowaniem" = produkt SUCHY.
+3. Jeśli ilości nie podał – przyjmij NORMALNĄ, typową porcję dorosłego w Polsce (nie dietetyczną), np.:
+   kotlet schabowy panierowany 150 g + ziemniaki 250 g + mizeria 150 g; duży kebab w bułce ok. 450 g;
+   pizza 32 cm = 8 kawałków po ok. 90 g; piwo = 500 ml; jabłko 180 g; banan 120 g; kromka chleba 35 g;
+   kawa z mlekiem = 250 ml kawy + 30 ml mleka; łyżka masła 10 g, łyżka miodu 12 g, łyżka oleju 10 g.
+4. Uwzględnij tłuszcz do smażenia i panierkę, sosy, dodatki (np. skwarki, majonez w kebabie).
+5. Dla każdego składnika: "name" – nazwa z postacią produktu, gdy ma znaczenie
+   (np. "Ryż biały ugotowany", "Makaron ugotowany", "Ryż biały suchy", "Kotlet schabowy panierowany smażony",
+   "Ziemniaki gotowane"); "grams" – waga w tej postaci; "per_100g" – rzetelne wartości z tabel dla tej postaci.
+6. "name" całego posiłku – krótka, ładna polska nazwa.
+
+Zwróć WYŁĄCZNIE JSON:
+{"is_food": true, "name": "<nazwa posiłku>",
+ "ingredients": [{"name": "<składnik>", "grams": <liczba>,
+                  "per_100g": {"kcal": <liczba>, "protein": <liczba>, "fat": <liczba>, "carbs": <liczba>}}]}
+"""
+
+
+class NotFoodError(Exception):
+    """Wpis użytkownika nie jest posiłkiem (np. "bieganie 5 km")."""
+
+
+def estimate_meal_macros(meal_description: str):
     """
-    
+    Szacuje kalorie i makro wpisanego posiłku. AI rozpisuje go na składniki, a liczy kod (moduł nutrition).
+    Zwraca słownik z liczbami całkowitymi, rzuca NotFoodError dla wpisów, które nie są jedzeniem,
+    a None, gdy AI nie odpowiedziało (aplikacja pokaże wtedy błąd zamiast zmyślonych kalorii).
+    """
     try:
         response = client.chat.completions.create(
             model="gpt-4o-mini",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.3
+            messages=[
+                {"role": "system", "content": MEAL_PROMPT},
+                {"role": "user", "content": meal_description},
+            ],
+            temperature=0.2,
+            response_format={"type": "json_object"},
         )
-        content = response.choices[0].message.content.strip()
-        if content.startswith("```json"):
-            content = content[7:-3].strip()
-        elif content.startswith("```"):
-            content = content[3:-3].strip()
-        return json.loads(content)
+        data = json.loads(response.choices[0].message.content)
     except Exception as e:
-        return {
-            "name": meal_description,
-            "calories": 400,
-            "protein": 25,
-            "fat": 12,
-            "carbs": 45
-        }
+        print(f"[meal] Błąd szacowania posiłku: {e!r}")
+        return None
+
+    if not isinstance(data, dict) or data.get("is_food") is False:
+        raise NotFoodError()
+    ings = [i for i in data.get("ingredients") or [] if isinstance(i, dict) and i.get("name")]
+    kcal, protein, fat, carbs = nutrition.totals(ings, eaten_meal=True)
+    if not ings or kcal <= 0:
+        raise NotFoodError()
+    return {
+        "name": str(data.get("name") or meal_description).strip()[:120],
+        "calories": int(round(kcal)),
+        "protein": int(round(protein)),
+        "fat": int(round(fat)),
+        "carbs": int(round(carbs)),
+    }
 
 def calculate_nutrition_onboarding(data: dict) -> dict:
     current_year = datetime.now().year

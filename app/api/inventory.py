@@ -7,7 +7,8 @@ from app import models, schemas
 from app.services.ai_service import (
     analyze_image_for_ingredients,
     estimate_meal_macros,
-    calculate_nutrition_onboarding
+    calculate_nutrition_onboarding,
+    NotFoodError,
 )
 
 router = APIRouter(prefix="/inventory", tags=["Inventory, Shopping & Nutrition"])
@@ -213,15 +214,28 @@ def add_meal_log(log: schemas.MealLogCreate, db: Session = Depends(get_db)):
 
 @router.post("/nutrition/estimate-and-log", response_model=schemas.MealLogResponse)
 def estimate_and_log_meal(data: schemas.MealEstimateRequest, db: Session = Depends(get_db)):
-    estimated = estimate_meal_macros(data.description)
+    try:
+        estimated = estimate_meal_macros(data.description)
+    except NotFoodError:
+        raise HTTPException(status_code=400, detail={
+            "code": "not_food",
+            "message": "Wpisz, co zjadłeś lub wypiłeś, np. „schabowy z ziemniakami” albo „2 jajka i kromka chleba”. "
+                       "Nic nie zostało dodane do Twojego makro."
+        })
+    if estimated is None:
+        raise HTTPException(status_code=502, detail={
+            "code": "ai_error",
+            "message": "Nie udało się teraz policzyć kalorii. Spróbuj jeszcze raz za chwilę."
+        })
+    # Najpierw liczymy, potem zapisujemy – przy błędzie nic nie trafia do dziennika posiłków
     db_log = models.MealLog(
         device_id=data.device_id,
         date=data.date,
-        name=estimated.get("name", data.description),
-        calories=estimated.get("calories", 0),
-        protein=estimated.get("protein", 0),
-        fat=estimated.get("fat", 0),
-        carbs=estimated.get("carbs", 0)
+        name=estimated["name"],
+        calories=estimated["calories"],
+        protein=estimated["protein"],
+        fat=estimated["fat"],
+        carbs=estimated["carbs"]
     )
     db.add(db_log)
     db.commit()

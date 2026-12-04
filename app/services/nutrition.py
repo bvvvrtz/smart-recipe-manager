@@ -82,27 +82,48 @@ _EXTRA_PRODUCTS = ["kopytka", "pierogi", "gnocchi", "bulka", "bulki", "bulke", "
                    "kasza", "kuskus", "fasola", "ciecierzyca", "tofu", "awokado", "imbir", "salata", "pomidory"]
 _CHEESES = ["ser", "mozzarella", "parmezan", "gouda", "edam", "feta", "cheddar", "twarog"]
 _ADJECTIVE_ENDINGS = ("owy", "owym", "owa", "owej", "owe", "owego", "owych", "owymi", "owa")
-_IGNORED_IN_STEPS = {"olej", "oliwa", "sol", "pieprz", "woda", "cukier", "sos", "papryka"}
+# "mięso", "mielone", "filet" to ogólne słowa (np. "smaż, aż mięso się zrumieni" przy piersi z kurczaka)
+_IGNORED_IN_STEPS = {"olej", "oliwa", "sol", "pieprz", "woda", "cukier", "sos", "papryka", "mieso", "mielone", "filet"}
+# Te produkty można zrobić samemu z mąki (np. kopytka z ziemniaków i mąki) – wtedy nie są "zapomniane"
+_HOMEMADE_FROM_FLOUR = {"kopytka", "pierogi", "gnocchi"}
+# Słowa z kroków, które tylko wyglądają jak produkty ("piecz" ≠ pieczarki, "serwuj" ≠ ser)
+_NOT_PRODUCTS = ("serw", "piecze", "pieczo", "salatk")
 
 
 def _stem(word: str) -> str:
     return word[:max(3, min(5, len(word) - 1))]
 
 
+def _same_root(a: str, b: str) -> bool:
+    """Czy dwa słowa to odmiany tego samego (brokuł/brokuły, ryż/ryżu), ale nie pieczarki/pieczenia."""
+    def usable(w):
+        return len(w) - 1 if len(w) > 3 else len(w)
+    if len(a) < 3 or len(b) < 3 or a.startswith("makar") != b.startswith("makar"):
+        return False  # "mąka" i "makaron" to różne produkty
+    floor = 3 if min(len(a), len(b)) == 3 else 4  # "masa" to nie "masło"
+    n = max(floor, min(6, usable(a), usable(b)))
+    return a[:n] == b[:n]
+
+
 def unlisted_products(ingredient_names: list, steps_text: str) -> list:
     """Produkty, które pojawiają się w krokach przepisu, a nie ma ich na liście składników."""
-    listed = {_stem(w) for n in ingredient_names for w in _key_words(n)}
-    if listed & {_stem(c) for c in _CHEESES}:
-        listed.add(_stem("ser"))  # "posyp serem", gdy na liście jest np. mozzarella
-    known = {a[0] for a, _ in _ALIASES} | {p.split()[0] for p in _EXTRA_PRODUCTS}
-    known_stems = {_stem(k): k for k in known if k not in _IGNORED_IN_STEPS}
+    listed = [w for n in ingredient_names for w in _key_words(n)]
+    if any(_same_root(w, c) for w in listed for c in _CHEESES):
+        listed.append("ser")  # "posyp serem", gdy na liście jest np. mozzarella
+    flour_listed = any(_same_root(w, "maka") and not w.startswith("makar") for w in listed)
+    # Dłuższe nazwy najpierw, żeby "makaron" nie został uznany za "mąkę"
+    known = sorted(({a[0] for a, _ in _ALIASES} | {p.split()[0] for p in _EXTRA_PRODUCTS}) - _IGNORED_IN_STEPS,
+                   key=len, reverse=True)
     found = []
     for w in _key_words(steps_text):
-        if w.endswith(_ADJECTIVE_ENDINGS):
-            continue  # "sos pomidorowy", "masa jajeczna" – przymiotnik, nie produkt
-        st = _stem(w)
-        if st in known_stems and st not in listed and known_stems[st] not in found:
-            found.append(known_stems[st])
+        if w.endswith(_ADJECTIVE_ENDINGS) or w.startswith(_NOT_PRODUCTS) or w == "piecz":
+            continue  # "sos pomidorowy" – przymiotnik; "serwuj", "piecz", "sałatka" – nie produkty
+        product = next((k for k in known if _same_root(w, k)), None)
+        if not product or any(_same_root(product, f) for f in found) or any(_same_root(w, l) for l in listed):
+            continue
+        if flour_listed and product in _HOMEMADE_FROM_FLOUR:
+            continue
+        found.append(product)
     return found
 
 _ALIASES = sorted(((a.split(), vals) for aliases, *vals in _TABLE for a in aliases), key=lambda x: -len(x[0]))
@@ -143,6 +164,26 @@ def _ai_values(per_100g):
     if kcal is None or kcal > 900 or abs(kcal - atwater) > max(15, 0.25 * atwater):
         kcal = atwater
     return kcal, p, f, c
+
+
+# W tabeli makaron, ryż i kasza są SUCHE. Zjedzony posiłek to zwykle porcja ugotowana (~2,5× lżejsza kalorycznie),
+# więc przy wpisach z zakładki Makro bierzemy dla nich wartości od AI, które zna postać produktu.
+_DRY_STAPLES = ("makaron", "ryz", "kasza", "platki")
+
+
+def totals(ingredients: list, eaten_meal: bool = False):
+    """Suma (kcal, białko, tłuszcz, węgle) wszystkich składników – bez dzielenia na porcje."""
+    total = [0.0, 0.0, 0.0, 0.0]
+    for ing in ingredients:
+        grams = _num(ing.get("grams")) or 0
+        words = _key_words(ing.get("name", ""))
+        use_table = not (eaten_meal and words and words[0] in _DRY_STAPLES and not any(w.startswith("such") for w in words))
+        vals = (lookup(ing.get("name", "")) if use_table else None) or _ai_values(ing.get("per_100g"))
+        if vals is None or grams <= 0:
+            continue
+        for k in range(4):
+            total[k] += vals[k] * grams / 100
+    return tuple(total)
 
 
 def compute(ingredients: list, servings: int) -> dict:

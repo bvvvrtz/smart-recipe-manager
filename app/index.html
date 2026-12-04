@@ -1595,7 +1595,20 @@
                         description: desc
                     })
                 });
-                if (!res.ok) throw new Error('Błąd serwera');
+                if (!res.ok) {
+                    // Nic nie zostało zapisane – pokazujemy, dlaczego (np. "bieganie 5 km" to nie posiłek)
+                    let detail = {};
+                    try { detail = (await res.json()).detail || {}; } catch (e) {}
+                    const notFood = detail.code === 'not_food';
+                    setTimeout(() => {
+                        showCustomModal({
+                            title: notFood ? 'To nie wygląda na posiłek' : 'Nie udało się policzyć kalorii',
+                            message: detail.message || 'Spróbuj jeszcze raz za chwilę.',
+                            icon: notFood ? 'fa-solid fa-circle-question text-amber-500' : 'fa-solid fa-triangle-exclamation text-amber-500'
+                        });
+                    }, 300);
+                    return;
+                }
                 const data = await res.json();
                 inputEl.value = '';
                 await loadNutritionData();
