@@ -9,6 +9,10 @@ from app.services import nutrition
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 client = OpenAI(api_key=OPENAI_API_KEY)
 
+# Model do skanowania zdjęć – mocniejszy niż do przepisów, bo lepiej widzi drobne produkty i napisy.
+# Powrót do tańszego: wpisz tu "gpt-4o-mini".
+SCAN_MODEL = "gpt-4o"
+
 def analyze_image_for_ingredients(image_base64: str):
     """
     Rozpoznaje produkty spożywcze na zdjęciu lodówki lub paragonu.
@@ -42,7 +46,7 @@ def analyze_image_for_ingredients(image_base64: str):
 
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=SCAN_MODEL,
             messages=[
                 {
                     "role": "user",

@@ -1888,18 +1888,24 @@
                 const data = await res.json();
                 
                 setTimeout(() => {
-                    if (data.detected_items && data.detected_items.length > 0) {
+                    const found = data.detected_items || [];
+                    if (found.length > 0) {
+                        // Przy małej liczbie produktów podpowiadamy, jak zeskanować resztę
+                        const fewHint = found.length <= 3
+                            ? '\n\n💡 Na zdjęciu było więcej produktów? AI najlepiej widzi z bliska – zrób zdjęcie każdej półki osobno, albo dopisz brakujące ręcznie przyciskiem +.'
+                            : '';
                         showCustomModal({
                             title: 'Skanowanie zakończone',
-                            message: `Dodano ${data.detected_items.length} produktów do Twojej lodówki:\n\n${data.detected_items.join(', ')}`,
+                            message: `Dodano ${found.length} produktów do Twojej lodówki:\n\n${found.join(', ')}${fewHint}`,
                             icon: 'fa-solid fa-circle-check text-emerald-500'
                         });
                         loadInventory();
                     } else {
                         showCustomModal({
-                            title: 'Brak jedzenia',
-                            message: 'Sztuczna Inteligencja nie znalazła żadnych produktów spożywczych na tym zdjęciu. Spróbuj zrobić wyraźniejsze ujęcie.',
-                            icon: 'fa-solid fa-circle-question text-amber-500'
+                            title: 'Nic nie znalazłem',
+                            message: 'AI nie rozpoznało na tym zdjęciu żadnych produktów spożywczych.\n\nJeśli jedzenie tam było, spróbuj tak:\n• rób zdjęcie jednej półki naraz, nie całej lodówki\n• podejdź bliżej, żeby produkty wypełniały kadr\n• zadbaj o dobre światło\n• paragon fotografuj w całości, prosto z góry',
+                            icon: 'fa-solid fa-circle-question text-amber-500',
+                            buttonText: 'Spróbuję ponownie'
                         });
                     }
                 }, 300);
