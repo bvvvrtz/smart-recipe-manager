@@ -73,8 +73,37 @@ surowy surowa surowe swiezy swieza swieze mrozony mrozona mrozone czerwony czerw
 zielone zolty zolta zolte bialy biala biale duzy duza duze maly mala male mlody mloda mlode luz luzem puszka
 puszki puszce z konserwowa konserwowy konserwowe basmati jasminowy dlugoziarnisty spaghetti penne fusilli
 swiderki kokardki nitki tagliatelle farfalle rurki pszenny pszenna pszenne extra ekstra naturalny naturalna
-gouda plastry plasterki starty tarty bez skory kosci filet l m xl odsaczona odsaczony bio eko szt
+gouda plastry plasterki starty tarty bez skory kosci filet l m xl odsaczona odsaczony bio eko szt do smazenia
 """.split())
+
+# Produkty, o których AI czasem pisze w krokach, a zapomina dopisać do składników
+_EXTRA_PRODUCTS = ["kopytka", "pierogi", "gnocchi", "bulka", "bulki", "bulke", "limonka", "limonki", "cytryna",
+                   "boczek", "szynka", "kielbasa", "ser", "mozzarella", "parmezan", "jogurt", "maka", "bulka tarta",
+                   "kasza", "kuskus", "fasola", "ciecierzyca", "tofu", "awokado", "imbir", "salata", "pomidory"]
+_CHEESES = ["ser", "mozzarella", "parmezan", "gouda", "edam", "feta", "cheddar", "twarog"]
+_ADJECTIVE_ENDINGS = ("owy", "owym", "owa", "owej", "owe", "owego", "owych", "owymi", "owa")
+_IGNORED_IN_STEPS = {"olej", "oliwa", "sol", "pieprz", "woda", "cukier", "sos", "papryka"}
+
+
+def _stem(word: str) -> str:
+    return word[:max(3, min(5, len(word) - 1))]
+
+
+def unlisted_products(ingredient_names: list, steps_text: str) -> list:
+    """Produkty, które pojawiają się w krokach przepisu, a nie ma ich na liście składników."""
+    listed = {_stem(w) for n in ingredient_names for w in _key_words(n)}
+    if listed & {_stem(c) for c in _CHEESES}:
+        listed.add(_stem("ser"))  # "posyp serem", gdy na liście jest np. mozzarella
+    known = {a[0] for a, _ in _ALIASES} | {p.split()[0] for p in _EXTRA_PRODUCTS}
+    known_stems = {_stem(k): k for k in known if k not in _IGNORED_IN_STEPS}
+    found = []
+    for w in _key_words(steps_text):
+        if w.endswith(_ADJECTIVE_ENDINGS):
+            continue  # "sos pomidorowy", "masa jajeczna" – przymiotnik, nie produkt
+        st = _stem(w)
+        if st in known_stems and st not in listed and known_stems[st] not in found:
+            found.append(known_stems[st])
+    return found
 
 _ALIASES = sorted(((a.split(), vals) for aliases, *vals in _TABLE for a in aliases), key=lambda x: -len(x[0]))
 

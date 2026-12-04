@@ -162,6 +162,14 @@ def _pick_style(style: str):
 _STEP_NUMBER = re.compile(r"^\s*\d+[.)]\s*")
 
 
+def _forgotten_products(data) -> list:
+    if not isinstance(data, dict):
+        return []
+    names = [str(i.get("name", "")) for i in data.get("ingredients") or [] if isinstance(i, dict)]
+    steps = " ".join(str(s) for s in data.get("steps") or [])
+    return nutrition.unlisted_products(names, steps + " " + str(data.get("title", "")))
+
+
 def _build_recipe(data, fridge_items):
     """Z odpowiedzi AI składa gotowy przepis; kalorie i makro liczy kod (moduł nutrition)."""
     if not isinstance(data, dict) or not data.get("title"):
@@ -242,6 +250,8 @@ ZASADY (w kolejności ważności):
    - "grams": waga w gramach w postaci, w jakiej się go odważa – makaron, ryż, kasza SUCHE, mięso SUROWE
      (np. 1 jajko = 55 g, 1 tortilla = 60 g, 1 cebula = 100 g, 1 ząbek czosnku = 5 g; sól i pieprz = 0),
    - "per_100g": wartości odżywcze na 100 g tego produktu w tej postaci: {"kcal", "protein", "fat", "carbs"}.
+   KAŻDY produkt, którego używasz w krokach (np. tortilla, kopytka, bułka), MUSI być w "ingredients" –
+   także jeśli trzeba go dokupić (wtedy wpisz go też do "missing_ingredients").
    Kalorii dania NIE licz sam – policzy je aplikacja z tych danych. Podawaj rzetelne wartości z tabel.
 9. "steps": kolejne kroki przygotowania (bez numerów na początku).
 
@@ -277,7 +287,31 @@ Produkty w lodówce użytkownika:
             temperature=0.9,
             response_format={"type": "json_object"},
         )
-        data = json.loads(response.choices[0].message.content)
+        content = response.choices[0].message.content
+        data = json.loads(content)
+
+        # Kontrola: czy wszystko, czego używają kroki, jest na liście składników (inaczej kalorie byłyby zaniżone)
+        forgotten = _forgotten_products(data)
+        if forgotten:
+            print(f"[recipe] Poprawka – brakowało w składnikach: {forgotten}")
+            fix = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                    {"role": "assistant", "content": content},
+                    {"role": "user", "content":
+                        f"W krokach używasz produktów, których nie ma w \"ingredients\": {', '.join(forgotten)}. "
+                        "Dopisz je do \"ingredients\" z gramaturą i wartościami na 100 g (a jeśli nie ma ich w lodówce, "
+                        "dopisz je też do \"missing_ingredients\") albo zmień przepis tak, żeby ich nie używał. "
+                        "Zwróć cały poprawiony JSON."},
+                ],
+                temperature=0.3,
+                response_format={"type": "json_object"},
+            )
+            fixed = json.loads(fix.choices[0].message.content)
+            if isinstance(fixed, dict) and fixed.get("ingredients") and fixed.get("steps"):
+                data = fixed
         return _build_recipe(data, ingredients)
     except Exception as e:
         # Zamiast udawanego przepisu zwracamy None – aplikacja pokaże komunikat o błędzie
